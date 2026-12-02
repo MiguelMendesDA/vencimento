@@ -123,7 +123,12 @@ function calendar(){
   }
   return `<section class="calendar" aria-label="Calendário de turnos">${cells}</section>`;
 }
-function schedule(){let r=rows(mk());return monthBar()+`<div class="metrics">${metric('Dias com turno',r.filter(([d,e])=>entryHours(e)>0).length)}${metric('Horas',totalHours(r).toFixed(1)+' h')}${metric('Folgas',r.filter(([d,e])=>e.code==='F').length)}</div>${selectionBar()}${calendar()}<section class="wrap">${btn('Gerir turnos','shifts')}${btn('Feriados municipais','holidays')}${btn('Exportar calendário','ics')}${btn('Estatística','tab:5')}</section>${secondJobList()}${card('Turnos do mês',r.length?r.sort().map(([d,e])=>row(btn(esc(new Date(d+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'}))+' · '+esc([e.code,e.second].filter(Boolean).join(' + ')||'Atividade extra'),'day:'+d),entryHours(e)+' h')).join(''):'<p class="muted">Sem turnos registados. Seleciona um dia.</p>')}`}
+function monthlyShiftRow(date, entry) {
+  const label = new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'});
+  const codes = [entry.code, entry.second].filter(Boolean).join(' + ') || 'Atividade extra';
+  return `<div class="swipe-row" data-swipe-row><div class="swipe-delete">${btn('<svg class="trash-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg><span class="sr-only">Apagar</span>','delete-month-shift:'+date,'danger')}</div><div class="swipe-content">${row(btn(esc(label)+' · '+esc(codes),'day:'+date),entryHours(entry)+' h')}</div></div>`;
+}
+function schedule(){let r=rows(mk());return monthBar()+`<div class="metrics">${metric('Dias com turno',r.filter(([d,e])=>entryHours(e)>0).length)}${metric('Horas',totalHours(r).toFixed(1)+' h')}${metric('Folgas',r.filter(([d,e])=>e.code==='F').length)}</div>${selectionBar()}${calendar()}<section class="wrap">${btn('Gerir turnos','shifts')}${btn('Feriados municipais','holidays')}${btn('Exportar calendário','ics')}${btn('Estatística','tab:5')}</section>${secondJobList()}${card('Turnos do mês',r.length?r.sort().map(([d,e])=>monthlyShiftRow(d,e)).join(''):'<p class="muted">Sem turnos registados. Seleciona um dia.</p>')}`}
 function holidays(y){let a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),v=h+l-7*m+114, easter=new Date(y,Math.floor(v/31)-1,v%31+1);return new Set(['01-01','04-25','05-01','06-10','08-15','10-05','11-01','12-01','12-08','12-25',...state.holidays.map(x=>x.date)].map(x=>y+'-'+x).concat([-2,0,60].map(x=>{let t=new Date(easter);t.setDate(t.getDate()+x);return dateKey(t)})))}
 function estimate(){const s=state.settings,a=state.adjustments[mk()]||{};const shifts=state.shifts.map(x=>{const [sh,sm]=(x.start||'00:00').split(':').map(Number),[eh,em]=(x.end||'00:00').split(':').map(Number);return new ShiftType({code:x.code,name:x.name,startHour:sh,startMinute:sm,endHour:eh,endMinute:em,colorHex:x.color,isDayOff:['F','FER','FAL'].includes(x.code),isPaid:!['FER','FAL'].includes(x.code),absenceKind:x.code==='FAL'?'absence':x.code==='FER'?'vacation':''})});const entries=Object.entries(state.entries).map(([date,e])=>new ShiftEntry({date:new Date(date+'T00:00:00'),extraShiftSlot:e.extraShiftSlot||'',shiftTypeCode:e.code||'',secondShiftTypeCode:e.second||'',additionalIncomeAmount:e.income||0,overtimeWeeklyRest:e.weeklyRest===true||e.weeklyRest==='Sim'}));const salary=new SalarySettings({...s,dayPeriodStartHour:Number((s.dayStart||'07:00').split(':')[0]),dayPeriodStartMinute:Number((s.dayStart||'07:00').split(':')[1]),dayPeriodEndHour:Number((s.dayEnd||'20:00').split(':')[0]),dayPeriodEndMinute:Number((s.dayEnd||'20:00').split(':')[1]),privateSupplementRulesData:state.privateRules?JSON.stringify(state.privateRules):'',baseMonthlySalary:n(s.base),baseRValue:s.baseRValue==null?n(s.base)/140:n(s.baseRValue),mealAllowancePerWorkday:n(s.meal),irsRatePercent:n(s.irs),overtimeIrsRatePercent:n(s.extraIrs),secondJobIrsRatePercent:n(s.secondIrs),socialSecurityRatePercent:n(s.ss),otherMonthlyDeductions:n(s.other),vacationPaymentMode:s.vac==='integral'?'integral':'duodecimos',christmasPaymentMode:s.christmas==='integral'?'integral':'duodecimos',includeVacationSubsidy:s.vac!=='não',includeChristmasSubsidy:s.christmas!=='não',subsidyPaymentMode:s.vac==='integral'||s.christmas==='integral'?'integral':'duodecimos',vacationSubsidyMonth:n(s.vacMonth)||6,christmasSubsidyMonth:n(s.christmasMonth)||11});const p=PayslipMonthlyEstimator.estimate({payslipMonth:new Date(month),shiftTypes:shifts,entries,salary,municipalHolidays:state.holidays.map(x=>{const [m,d]=x.date.split('-');return new MunicipalHoliday({month:+m,day:+d})}) ,otherDeductions:state.otherDeductions||[],monthlyIRSRates:state.monthlyIRSRates||[],secondJobEntries:state.secondJobEntries||[],secondJobRateRules:state.rateRules||[],secondJobPremiums:state.premiums||[]});const sup=p.supplementsTotal+n(a.sup),ot=p.overtimeTotal+n(a.ot),second=p.secondJobGrossPay+n(a.second),gross=p.grossPay+n(a.sup)+n(a.ot)+n(a.second),irs=p.irsDeduction+p.supplementalIrsDeduction+p.secondJobIrsDeduction+(n(a.sup)+n(a.ot))*p.effectiveSupplementalIrsRatePercent/100+n(a.second)*p.effectiveSecondJobIrsRatePercent/100,ss=p.socialSecurityDeduction+(n(a.sup)+n(a.ot))*n(s.ss)/100;return {base:p.taxableBasePay,vac:p.vacationSubsidyPay,christmas:p.christmasSubsidyPay,meal:p.mealAllowance,eligible:p.mealAllowanceDays,extra:p.additionalActivitiesTotal,sup,ot,second,gross,irs,ss,other:p.otherDeductionsTotal,net:Math.max(0,gross-irs-ss-p.otherDeductionsTotal)}}
 function payslip(){let p=estimate();return monthBar()+`<section class="pay-summary"><h2>Líquido estimado</h2><strong>${money(p.net)}</strong><dl><div><dt>Bruto</dt><dd>${money(p.gross)}</dd></div><div><dt>Descontos</dt><dd>${money(p.irs+p.ss+p.other)}</dd></div></dl></section>`+card('Abonos',row('Remuneração base',money(p.base))+row('Subsídio de alimentação ('+p.eligible+' dias)',money(p.meal))+row('Subsídio de férias',money(p.vac))+row('Subsídio de Natal',money(p.christmas))+row('Suplementos',money(p.sup))+row('Horas extra',money(p.ot))+row('Atividades extra',money(p.extra))+row('Acumulação',money(p.second))+row('Bruto',money(p.gross))+btn('Ajustes manuais','adjust'))+card('Descontos',row('IRS',money(p.irs))+row('Segurança Social',money(p.ss))+row('Outros descontos',money(p.other)))+`<p class="notice">Mês em análise: ${prev()}. Configura as taxas em Definições.</p>`}
@@ -178,3 +183,52 @@ const notified=new Set();
 function checkNotifications(){if(!state.settings.shiftNotificationsEnabled||!('Notification'in window)||Notification.permission!=='granted')return;for(const [date,e] of Object.entries(state.entries)){for(const code of [e.code,e.second]){const sh=shift(code);if(!sh||['F','FER','FAL'].includes(code))continue;const start=new Date(date+'T'+sh.start),due=start.getTime()-n(state.settings.shiftNotificationLeadMinutes??60)*60000,key=date+code+start.getTime();if(Date.now()>=due&&Date.now()<start.getTime()&&!notified.has(key)){notified.add(key);navigator.serviceWorker?.ready.then(reg=>reg.showNotification('Próximo turno: '+sh.name,{body:date+' às '+sh.start,tag:key})).catch(console.error);}}}}
 setInterval(checkNotifications,30000);document.addEventListener('visibilitychange',checkNotifications);
 function exportSchedule(){const clean=v=>String(v).replace(/[\\r\\n]/g,' ').replace(/[,;\\\\]/g,'\\\\$&'),stamp=d=>d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';const events=[];const add=(date,code,sh)=>{if(!sh||['F','FER','FAL'].includes(code))return;const start=new Date(date+'T'+sh.start),end=new Date(date+'T'+sh.end);if(end<=start)end.setDate(end.getDate()+1);events.push(['BEGIN:VEVENT','UID:'+date+'-'+code+'@vencimento.local','DTSTAMP:'+stamp(new Date()),'DTSTART:'+stamp(start),'DTEND:'+stamp(end),'SUMMARY:'+clean(sh.name||code),...(state.settings.shiftNotificationsEnabled?['BEGIN:VALARM','TRIGGER:-PT'+n(state.settings.shiftNotificationLeadMinutes??60)+'M','ACTION:DISPLAY','DESCRIPTION:Próximo turno','END:VALARM']:[]),'END:VEVENT'].join('\\r\\n'));};for(const [d,e]of rows(mk()))for(const c of [e.code,e.second])add(d,c,shift(c));for(const e of (state.secondJobEntries||[]).filter(e=>e.date.startsWith(mk()))){const r=(state.rateRules||[]).find(r=>r.id===e.rateRuleID);if(r)add(e.date,r.id,{...r,name:r.code});}download('vencimento-'+mk()+'.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Vencimento PWA//PT',...events,'END:VCALENDAR'].join('\\r\\n'),'text/calendar');}
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-act^="delete-month-shift:"]');
+  if (!button) return;
+  deleteMonthlyShift(button.dataset.act.slice('delete-month-shift:'.length));
+});
+
+function deleteMonthlyShift(date) {
+  if (!confirm('Apagar o turno deste dia?')) return;
+  delete state.entries[date];
+  save('Turno apagado');
+}
+
+let swipeGesture = null;
+document.addEventListener('click', event => {
+  if (!window.suppressSwipeClick) return;
+  window.suppressSwipeClick = false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+document.addEventListener('pointerdown', event => {
+  const row = event.target.closest('[data-swipe-row]');
+  if (!row || event.target.closest('.swipe-delete')) return;
+  swipeGesture = {row, startX: event.clientX, startY: event.clientY, moved: false};
+  row.setPointerCapture?.(event.pointerId);
+});
+document.addEventListener('pointermove', event => {
+  if (!swipeGesture) return;
+  const {row, startX, startY} = swipeGesture;
+  const dx = event.clientX - startX;
+  const dy = event.clientY - startY;
+  if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { swipeGesture = null; return; }
+  if (dx < -8) {
+    swipeGesture.moved = true;
+    row.querySelector('.swipe-content').style.transform = `translateX(${Math.max(-82, dx)}px)`;
+    event.preventDefault();
+  }
+});
+document.addEventListener('pointerup', event => {
+  if (!swipeGesture) return;
+  const {row, moved} = swipeGesture;
+  if (moved) {
+    document.querySelectorAll('.swipe-row.is-open').forEach(item => { if (item !== row) item.classList.remove('is-open'); });
+    row.classList.toggle('is-open', row.querySelector('.swipe-content').getBoundingClientRect().left < row.getBoundingClientRect().left - 40);
+    row.querySelector('.swipe-content').style.transform = '';
+    window.suppressSwipeClick = true;
+    setTimeout(() => { window.suppressSwipeClick = false; }, 250);
+  }
+  swipeGesture = null;
+});
