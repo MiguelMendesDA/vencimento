@@ -1,1 +1,20 @@
-const CACHE='vencimento-v1';const FILES=['./','index.html','style.css','app.js','manifest.webmanifest','icon-192.png','icon-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('vencimento-')||k==='shiftly-v1')&&k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).catch(()=>e.request.mode==='navigate'?caches.match('index.html'):Response.error())))});
+const CACHE = 'vencimento-v2';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'VencimentoModels.js', 'SupplementCalculator.js', 'PayslipMonthlyEstimate.js', 'PersonalFinanceModels.js', 'SupportModels.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+
+self.addEventListener('install', event => event.waitUntil(
+  caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting())
+));
+
+self.addEventListener('activate', event => event.waitUntil(
+  caches.keys().then(keys => Promise.all(keys
+    .filter(key => (key.startsWith('vencimento-') || key === 'shiftly-v1') && key !== CACHE)
+    .map(key => caches.delete(key)))
+  ).then(() => self.clients.claim())
+));
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;
+  event.respondWith(caches.match(event.request).then(response => response || fetch(event.request).catch(() =>
+    event.request.mode === 'navigate' ? caches.match('index.html') : Response.error()
+  )));
+});
