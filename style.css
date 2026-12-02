@@ -139,8 +139,7 @@ a { color: var(--accent); }
 .selection-bar > div { display: flex; gap: 4px; }
 .selection-bar button:disabled { opacity: .5; cursor: default; }
 .icon-action { display: inline-grid; place-items: center; width: 42px; min-height: 42px; padding: 0; border-radius: 12px; background: var(--soft); font-size: 1.15rem; }
-.selection-hint { color: var(--accent); font-size: 1.15rem; }
-.quick-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 14px; }
+.selection-tools { display: flex; align-items: center; gap: 8px; }
 .secondary { background: var(--soft); }
 .day-number { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: .8125rem; }
 .holiday-dot { width: 5px; height: 5px; background: var(--danger); border-radius: 50%; }
