@@ -19,7 +19,7 @@ export const SecondJobPremiumRuleStore = {
 };
 
 export const PortugueseHolidays = {
-  isNationalHoliday(date) { const m = date.getMonth() + 1, d = date.getDate(); return ['1/1', '4/25', '5/1', '6/10', '8/15', '10/5', '11/1', '12/1', '12/8', '12/25'].includes(`${m}/${d}`); },
+  isNationalHoliday(date) { const m = date.getMonth() + 1, d = date.getDate(); const y=date.getFullYear(),a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,p=h+l-7*Math.floor((a+11*h+22*l)/451)+114; const easter=new Date(y,Math.floor(p/31)-1,p%31+1); if([-2,0,60].some(offset=>{const t=new Date(easter);t.setDate(t.getDate()+offset);return t.getMonth()===date.getMonth()&&t.getDate()===d;}))return true; return ['1/1', '4/25', '5/1', '6/10', '8/15', '10/5', '11/1', '12/1', '12/8', '12/25'].includes(`${m}/${d}`); },
   isMunicipalHoliday(date, holidays = []) { return holidays.some(h => +h.day === date.getDate() && +h.month === date.getMonth() + 1); },
   isHoliday(date, holidays = []) { return this.isNationalHoliday(date) || this.isMunicipalHoliday(date, holidays); }
 };
