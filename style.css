@@ -170,6 +170,7 @@ nav button.active { color: var(--accent); background: transparent; }
 .pay-summary dd { margin: 3px 0 0; font-weight: 600; }
 .detail-card { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--soft) 55%, transparent); }
 .detail-card h3 { margin: 0 0 4px; font-size: .9rem; }
+.finance-meta { display: block; margin-top: 4px; color: var(--muted); font-weight: normal; }
 .detail-card .row { padding: 7px 0; }
 .settings-group { padding: 0; margin: 8px 0; }
 .settings-group summary {
