@@ -68,7 +68,7 @@ section, .settings-group {
 .row strong { flex-shrink: 0; max-width: 55%; text-align: end; }
 .row button { text-align: start; }
 .swipe-row { position: relative; overflow: hidden; border-radius: 10px; }
-.swipe-content { position: relative; z-index: 1; background: var(--card); transition: transform .2s ease; touch-action: pan-y; }
+.swipe-content { position: relative; z-index: 1; background: var(--card); transition: transform .2s ease; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .swipe-row.is-open .swipe-content { transform: translateX(-82px); }
 .swipe-delete { position: absolute; inset: 0 0 0 auto; display: flex; align-items: stretch; width: 82px; background: var(--danger); }
 .swipe-delete button { width: 100%; color: #fff; border-radius: 0; }
@@ -168,6 +168,9 @@ nav button.active { color: var(--accent); background: transparent; }
 .pay-summary dl { display: flex; flex-wrap: wrap; gap: 12px 30px; margin-bottom: 0; }
 .pay-summary dt { color: #d7d9f5; font-size: .8125rem; }
 .pay-summary dd { margin: 3px 0 0; font-weight: 600; }
+.detail-card { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--soft) 55%, transparent); }
+.detail-card h3 { margin: 0 0 4px; font-size: .9rem; }
+.detail-card .row { padding: 7px 0; }
 .settings-group { padding: 0; margin: 8px 0; }
 .settings-group summary {
   display: flex;
