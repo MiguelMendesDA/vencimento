@@ -15,7 +15,15 @@ self.addEventListener('activate', event => event.waitUntil(
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;
-  event.respondWith(caches.match(event.request).then(response => response || fetch(event.request).catch(() =>
-    event.request.mode === 'navigate' ? caches.match('index.html') : Response.error()
-  )));
+  event.respondWith(
+    fetch(event.request).then(response => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
+      }
+      return response;
+    }).catch(() => caches.match(event.request).then(response => response ||
+      (event.request.mode === 'navigate' ? caches.match('index.html') : Response.error())
+    ))
+  );
 });
