@@ -354,12 +354,17 @@ document.addEventListener('click',event=>{
 },true);
 
 function showShiftManager() {
-  edit('Gerir turnos',[field('code','Selecionar turno para editar','select','',state.shifts.map(s=>({value:s.code,label:`${s.code} · ${s.name}`})))],v=>{if(v.code)setTimeout(()=>act('shift:'+v.code),0)});
-  $('form').querySelector('.actions').insertAdjacentHTML('afterbegin','<button type="button" data-act="new-shift">Adicionar</button>');
+  $('dialogTitle').textContent='Gerir turnos';
+  $('fields').innerHTML=`<div class="shift-manager-list">${state.shifts.map(s=>`<button type="button" data-act="edit-shift:${esc(s.code)}"><span><strong>${esc(s.code)}</strong> · ${esc(s.name)}</span><span aria-hidden="true">›</span></button>`).join('')}</div>`;
+  $('form').onsubmit=e=>e.preventDefault();
+  $('form').querySelector('button[type="submit"]').hidden=true;
+  $('form').querySelector('.actions').insertAdjacentHTML('afterbegin','<button type="button" data-act="new-shift" class="primary">Adicionar</button>');
+  $('modal').showModal();
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-act]');
   if(!button)return;
   if(button.dataset.act==='shifts'){event.preventDefault();event.stopImmediatePropagation();showShiftManager();}
   else if(button.dataset.act==='new-shift'){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:');}
+  else if(button.dataset.act.startsWith('edit-shift:')){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:'+button.dataset.act.slice(11));}
 },true);

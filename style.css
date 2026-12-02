@@ -182,6 +182,9 @@ nav button.active { color: var(--accent); background: transparent; }
 .detail-body { padding-left: 12px; }
 .finance-meta { display: block; margin-top: 4px; color: var(--muted); font-weight: normal; }
 .day-preview .row { padding: 10px 0; }
+.shift-manager-list { display: grid; gap: 6px; }
+.shift-manager-list button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--text); text-align: start; }
+.shift-manager-list button > span:last-child { color: var(--accent); font-size: 1.4rem; }
 .detail-card .row { padding: 7px 0; }
 .settings-group { padding: 0; margin: 8px 0; }
 .settings-group summary {
