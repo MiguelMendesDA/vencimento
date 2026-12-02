@@ -128,7 +128,8 @@ function calendar(){
 function monthlyShiftRow(date, entry) {
   const label = new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'});
   const codes = [entry.code, entry.second].filter(Boolean).join(' + ') || 'Atividade extra';
-  return `<div class="swipe-row" data-swipe-row><div class="swipe-delete">${btn('<svg class="trash-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg><span class="sr-only">Apagar</span>','delete-month-shift:'+date,'danger')}</div><div class="swipe-content">${row(btn(esc(label)+' · '+esc(codes),'day:'+date),entryHours(entry)+' h')}</div></div>`;
+  const isExtra=Boolean(entry.extraShiftSlot);
+  return `<div class="swipe-row${isExtra?' is-extra':''}" data-swipe-row><div class="swipe-delete">${btn('<svg class="trash-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg><span class="sr-only">Apagar</span>','delete-month-shift:'+date,'danger')}</div><div class="swipe-content">${row(btn(esc(label)+' · '+esc(codes)+(isExtra?'<span class="extra-badge">EXTRA</span>':''),'day:'+date),entryHours(entry)+' h')}</div></div>`;
 }
 function schedule(){let r=rows(mk());return monthBar()+`<div class="metrics">${metric('Dias com turno',r.filter(([d,e])=>entryHours(e)>0).length)}${metric('Horas',totalHours(r).toFixed(1)+' h')}${metric('Folgas',r.filter(([d,e])=>e.code==='F').length)}</div>${selectionBar()}${calendar()}<section class="wrap">${btn('Gerir turnos','shifts')}${btn('Feriados municipais','holidays')}${btn('Exportar calendário','ics')}${btn('Estatística','tab:5')}</section>${secondJobList()}${card('Turnos do mês',r.length?r.sort().map(([d,e])=>monthlyShiftRow(d,e)).join(''):'<p class="muted">Sem turnos registados. Seleciona um dia.</p>')}`}
 function holidays(y){let a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),v=h+l-7*m+114, easter=new Date(y,Math.floor(v/31)-1,v%31+1);return new Set(['01-01','04-25','05-01','06-10','08-15','10-05','11-01','12-01','12-08','12-25',...state.holidays.map(x=>x.date)].map(x=>y+'-'+x).concat([-2,0,60].map(x=>{let t=new Date(easter);t.setDate(t.getDate()+x);return dateKey(t)})))}
@@ -263,7 +264,7 @@ function finishSwipe(row, moved) {
   if (!row || !moved) return;
   document.querySelectorAll('.swipe-row.is-open').forEach(item => { if (item !== row) item.classList.remove('is-open'); });
   const content = row.querySelector('.swipe-content');
-  row.classList.toggle('is-open', content.getBoundingClientRect().left < row.getBoundingClientRect().left - 40);
+  row.classList.toggle('is-open', content.getBoundingClientRect().left < row.getBoundingClientRect().left - 28);
   content.style.transform = '';
   window.suppressSwipeClick = true;
   setTimeout(() => { window.suppressSwipeClick = false; }, 250);
@@ -277,18 +278,19 @@ document.addEventListener('click', event => {
 document.addEventListener('pointerdown', event => {
   const row = event.target.closest('[data-swipe-row]');
   if (!row || event.target.closest('.swipe-delete')) return;
-  swipeGesture = {row, startX: event.clientX, startY: event.clientY, moved: false};
+  swipeGesture = {row, startX: event.clientX, startY: event.clientY, opened: row.classList.contains('is-open'), moved: false};
   row.setPointerCapture?.(event.pointerId);
 });
 document.addEventListener('pointermove', event => {
   if (!swipeGesture) return;
-  const {row, startX, startY} = swipeGesture;
+  const {row, startX, startY, opened} = swipeGesture;
   const dx = event.clientX - startX;
   const dy = event.clientY - startY;
   if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { swipeGesture = null; return; }
-  if (dx < -8) {
+  if ((!opened && dx < -8) || (opened && dx > 8)) {
     swipeGesture.moved = true;
-    row.querySelector('.swipe-content').style.transform = `translateX(${Math.max(-82, dx)}px)`;
+    const offset = opened ? Math.min(0, -56 + dx) : Math.max(-56, dx);
+    row.querySelector('.swipe-content').style.transform = `translateX(${offset}px)`;
     event.preventDefault();
   }
 });
@@ -303,7 +305,7 @@ document.addEventListener('touchstart', event => {
   const row = event.target.closest('[data-swipe-row]');
   if (!row || event.target.closest('.swipe-delete')) return;
   const touch = event.touches[0];
-  swipeGesture = {row, startX: touch.clientX, startY: touch.clientY, moved: false};
+  swipeGesture = {row, startX: touch.clientX, startY: touch.clientY, opened: row.classList.contains('is-open'), moved: false};
 }, {passive: true});
 document.addEventListener('touchmove', event => {
   if (!swipeGesture || event.touches.length !== 1) return;
@@ -311,9 +313,10 @@ document.addEventListener('touchmove', event => {
   const dx = touch.clientX - swipeGesture.startX;
   const dy = touch.clientY - swipeGesture.startY;
   if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { swipeGesture = null; return; }
-  if (dx < -8) {
+  if ((!swipeGesture.opened && dx < -8) || (swipeGesture.opened && dx > 8)) {
     swipeGesture.moved = true;
-    swipeGesture.row.querySelector('.swipe-content').style.transform = `translateX(${Math.max(-82, dx)}px)`;
+    const offset = swipeGesture.opened ? Math.min(0, -56 + dx) : Math.max(-56, dx);
+    swipeGesture.row.querySelector('.swipe-content').style.transform = `translateX(${offset}px)`;
     event.preventDefault();
   }
 }, {passive: false});
