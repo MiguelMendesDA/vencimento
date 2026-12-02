@@ -172,7 +172,11 @@ nav button.active { color: var(--accent); background: transparent; }
 .pay-summary dt { color: #d7d9f5; font-size: .8125rem; }
 .pay-summary dd { margin: 3px 0 0; font-weight: 600; }
 .detail-card { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--soft) 55%, transparent); }
-.detail-card h3 { margin: 0 0 4px; font-size: .9rem; }
+.detail-card summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; cursor: pointer; font-weight: 650; list-style: none; }
+.detail-card summary::-webkit-details-marker { display: none; }
+.detail-card summary::after { content: ''; width: 7px; height: 7px; margin-left: auto; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(45deg); }
+.detail-card[open] summary::after { transform: rotate(225deg); }
+.detail-body { margin-top: 6px; }
 .finance-meta { display: block; margin-top: 4px; color: var(--muted); font-weight: normal; }
 .detail-card .row { padding: 7px 0; }
 .settings-group { padding: 0; margin: 8px 0; }
