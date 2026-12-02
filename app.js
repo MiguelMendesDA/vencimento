@@ -352,3 +352,14 @@ document.addEventListener('click',event=>{
   else if(action.startsWith('edit-day:')){event.preventDefault();event.stopImmediatePropagation();$('modal').close();openDayEditor(action.slice(9));}
   else if(action.startsWith('delete-day:')){event.preventDefault();event.stopImmediatePropagation();const id=action.slice(11);if(confirm('Apagar o turno deste dia?')){delete state.entries[id];$('modal').close();save('Turno apagado');}}
 },true);
+
+function showShiftManager() {
+  edit('Gerir turnos',[field('code','Selecionar turno para editar','select','',state.shifts.map(s=>({value:s.code,label:`${s.code} · ${s.name}`})))],v=>{if(v.code)setTimeout(()=>act('shift:'+v.code),0)});
+  $('form').querySelector('.actions').insertAdjacentHTML('afterbegin','<button type="button" data-act="new-shift">Adicionar</button>');
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-act]');
+  if(!button)return;
+  if(button.dataset.act==='shifts'){event.preventDefault();event.stopImmediatePropagation();showShiftManager();}
+  else if(button.dataset.act==='new-shift'){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:');}
+},true);
