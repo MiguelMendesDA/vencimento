@@ -179,6 +179,7 @@ nav button.active { color: var(--accent); background: transparent; }
 .detail-card[open] summary::after { transform: rotate(225deg); }
 .detail-body { margin-top: 6px; }
 .finance-meta { display: block; margin-top: 4px; color: var(--muted); font-weight: normal; }
+.day-preview .row { padding: 10px 0; }
 .detail-card .row { padding: 7px 0; }
 .settings-group { padding: 0; margin: 8px 0; }
 .settings-group summary {

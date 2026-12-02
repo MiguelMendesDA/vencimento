@@ -326,3 +326,28 @@ document.addEventListener('touchend', () => {
   finishSwipe(row, moved);
   swipeGesture = null;
 }, {passive: true});
+
+function dayEditorFields(id) {
+  const e=state.entries[id]||{},opts=['',...state.shifts.map(s=>s.code)];
+  return [field('code','Turno principal','select',e.code,opts),field('second','Segundo turno','select',e.second,opts),field('income','Atividade extra (€)','number',e.income||0),field('extraShiftSlot','Horas extra','select',e.extraShiftSlot||'',[{value:'',label:'Nenhum'},{value:'primary',label:'Turno principal'},{value:'second',label:'Segundo turno'},{value:'both',label:'Ambos'}]),field('weeklyRest','Descanso semanal','select',e.weeklyRest===true||e.weeklyRest==='Sim'?'Sim':'Não',['Não','Sim'])];
+}
+function openDayEditor(id) {
+  edit(id,dayEditorFields(id),v=>{if(!v.code&&!v.second&&!n(v.income))delete state.entries[id];else state.entries[id]=v});
+  $('form').querySelector('button[type="submit"]').hidden=false;
+}
+function showDay(id) {
+  const e=state.entries[id]||{},date=new Date(id+'T00:00:00').toLocaleDateString('pt-PT',{dateStyle:'full'}),codes=[e.code,e.second].filter(Boolean).map(code=>shift(code)?.name||code);
+  $('dialogTitle').textContent=date;
+  $('fields').innerHTML=`<div class="day-preview">${row('Turno',codes.length?codes.join(' + '):'Sem turno')}${e.extraShiftSlot?row('Horas extra',e.extraShiftSlot==='both'?'Ambos os turnos':e.extraShiftSlot==='primary'?'Turno principal':'Segundo turno'):''}${n(e.income)?row('Atividade extra',money(e.income)):''}</div><div class="actions"><button type="button" data-act="edit-day:${id}" class="primary">Editar</button><button type="button" data-act="delete-day:${id}" class="danger">Apagar</button></div>`;
+  $('form').onsubmit=e=>e.preventDefault();
+  $('form').querySelector('button[type="submit"]').hidden=true;
+  $('modal').showModal();
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-act]');
+  if(!button)return;
+  const action=button.dataset.act;
+  if(action.startsWith('day:')&&state.entries[action.slice(4)]){event.preventDefault();event.stopImmediatePropagation();showDay(action.slice(4));}
+  else if(action.startsWith('edit-day:')){event.preventDefault();event.stopImmediatePropagation();$('modal').close();openDayEditor(action.slice(9));}
+  else if(action.startsWith('delete-day:')){event.preventDefault();event.stopImmediatePropagation();const id=action.slice(11);if(confirm('Apagar o turno deste dia?')){delete state.entries[id];$('modal').close();save('Turno apagado');}}
+},true);
