@@ -143,11 +143,20 @@ function ensureFixedExpenses(key){
   const sources=state.finance.filter(x=>x.type==='Despesa'&&x.fixed&&!x.sourceFixedId&&x.date<key+'-01');
   let changed=false;
   for(const source of sources){
-    const day=Math.min(Number(source.date.slice(8,10))||1,new Date(year,monthNumber,0).getDate());
-    const date=key+'-'+String(day).padStart(2,'0');
-    if(state.finance.some(x=>x.sourceFixedId===source.id&&x.date===date))continue;
-    state.finance.push({...source,id:uid(),date,sourceFixedId:source.id,fixed:false,name:source.name});
-    changed=true;
+    const dates=[];
+    if(source.recurrence==='weekly'){
+      const weekday=Number(source.recurrenceWeekday ?? new Date(source.date+'T00:00:00').getDay());
+      const lastDay=new Date(year,monthNumber,0).getDate();
+      for(let day=1;day<=lastDay;day++)if(new Date(year,monthNumber-1,day).getDay()===weekday)dates.push(key+'-'+String(day).padStart(2,'0'));
+    }else{
+      const day=Math.min(Number(source.date.slice(8,10))||1,new Date(year,monthNumber,0).getDate());
+      dates.push(key+'-'+String(day).padStart(2,'0'));
+    }
+    for(const date of dates){
+      if(state.finance.some(x=>x.sourceFixedId===source.id&&x.date===date))continue;
+      state.finance.push({...source,id:uid(),date,sourceFixedId:source.id,fixed:false,name:source.name});
+      changed=true;
+    }
   }
   if(changed)localStorage.setItem('vencimento-v1',JSON.stringify(state));
 }
@@ -166,13 +175,15 @@ function finance(){
     card('Orçamento mensal',row('Limite de despesas',budget?money(budget):'Por definir')+
       (budget?row(expenses>budget?'Acima do orçamento':'Ainda disponível',money(Math.abs(budget-expenses)))+`<div class="bar"><i style="width:${Math.min(100,expenses/budget*100)}%"></i></div>`:'')+
       row('Poupança e investimento',money(reserved))+btn('Definir orçamento','finance-budget'))+
-    card('Movimentos',btn('+ Movimento','finance:new','primary')+btn('Nova categoria','finance-category')+
+    card('Movimentos',btn('+ Movimento','finance:new','primary')+btn('Categorias','finance-categories')+
       (items.length?[...items].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>row(btn(esc(x.name)+' · '+esc(x.type)+'<small class="finance-meta">'+esc(x.date)+(x.category?' · '+esc(x.category):'')+'</small>','finance:'+x.id),money(x.amount))).join(''):'<p class="muted">Sem movimentos neste mês. Importa o recibo ou adiciona um movimento.</p>'))+
     card('Despesas por categoria',categories.length?categories.map(category=>row(esc(category),money(items.filter(x=>x.type==='Despesa'&&(x.category||'Outros')===category).reduce((sum,x)=>sum+n(x.amount),0)))).join(''):'<p class="muted">As categorias aparecem quando registares despesas.</p>')+
     card('Objetivos de poupança',btn('+ Objetivo','goal:new')+(state.goals.length?state.goals.map(x=>row(btn(esc(x.name),'goal:'+x.id),money(x.current)+' / '+money(x.target))+`<div class="bar"><i style="width:${Math.max(0,Math.min(100,n(x.current)/Math.max(1,n(x.target))*100))}%"></i></div>`).join(''):'<p class="muted">Define uma meta para acompanhar a tua poupança.</p>'));
 }
 function financeAction(action){
-  if(action==='finance-category'){
+  if(action==='finance-categories'){
+    showCategoryManager();
+  }else if(action==='finance-category'){
     edit('Nova categoria',[field('name','Nome da categoria','text','')],v=>{
       const name=String(v.name||'').trim();
       if(!name){alert('Indica um nome.');return false;}
@@ -196,6 +207,14 @@ function financeAction(action){
       state.financeBudgets??={};state.financeBudgets[key]=Number(v.amount);
     });
   }
+}
+function showCategoryManager(){
+  $('dialogTitle').textContent='Categorias';
+  $('fields').innerHTML=`<div class="category-list">${(state.financeCategories||defaultFinanceCategories).map(name=>`<div class="category-item">${esc(name)}</div>`).join('')}</div>`;
+  $('form').onsubmit=e=>e.preventDefault();
+  $('form').querySelector('button[type="submit"]').hidden=true;
+  $('form').querySelector('.actions').insertAdjacentHTML('afterbegin','<button type="button" data-act="finance-category" class="primary">Adicionar</button>');
+  $('modal').showModal();
 }
 function stats(){let r=rows(mk()),h=totalHours(r);return monthBar()+`<div class="metrics">${metric('Horas',h.toFixed(1))}${metric('Dias registados',r.length)}${metric('Atividades',money(r.reduce((a,[d,e])=>a+n(e.income),0)))}</div>`+card('Distribuição de turnos',state.shifts.map(s=>{let count=r.reduce((a,[d,e])=>a+[e.code,e.second].filter(c=>c===s.code).length,0);return row(esc(s.name),count)+`<div class="bar"><i style="width:${Math.min(100,count/Math.max(1,r.length*2)*100)}%"></i></div>`}).join(''))}
 function points(r){let y=n(r.year),map=y<=2021?{'Excelente':6,'Relevante':4,'Adequado':2,'Inadequado':-2}:y<=2023?{'Excelente':6,'Muito Bom':4,'Bom':3,'Regular':2,'Inadequado':0}:{'Excelente':3,'Muito Bom':2,'Bom':1.5,'Regular':1,'Inadequado':0};return (map[r.classification]||0)*(y<=2023?n(r.years)/2:1)}
@@ -233,8 +252,8 @@ function render() {
   renderedTab = tab;
 }
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function financeFields(o){return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa mensal','select',o.fixed?'Sim':'Não',['Não','Sim'])]}
-function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,[...(collection==='finance'?financeFields(old||{}):fields(old||{})),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.amount=n(v.amount);v.fixed=v.fixed==='Sim';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})})}
+function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions)]}
+function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,[...(collection==='finance'?financeFields(old||{}):fields(old||{})),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.amount=n(v.amount);v.fixed=v.fixed==='Sim';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})})}
 function act(a){if(a==='notification-permission'){enableNotifications();return;}if(a.startsWith('secondjob:')){editSecondJob(a.split(':')[1]);return;}if(a.startsWith('config:')){editConfiguration(state,a,{edit,field,uid});if(a==='config:photo')save();return;}let [cmd,id]=a.split(':');if(cmd==='tab'){tab=n(id);render()}else if(['prev','next','today'].includes(cmd)){month=cmd==='today'?new Date():new Date(month.getFullYear(),month.getMonth()+(cmd==='prev'?-1:1),1);month.setDate(1);render()}else if(cmd==='day'){let e=state.entries[id]||{},opts=['',...state.shifts.map(s=>s.code)];edit(id,[field('code','Turno principal','select',e.code,opts),field('second','Segundo turno','select',e.second,opts),field('income','Atividade extra (€)','number',e.income||0),field('extraShiftSlot','Horas extra','select',e.extraShiftSlot||'',[{value:'',label:'Nenhum'},{value:'primary',label:'Turno principal'},{value:'second',label:'Segundo turno'},{value:'both',label:'Ambos'}]),field('weeklyRest','Descanso semanal','select',e.weeklyRest===true||e.weeklyRest==='Sim'?'Sim':'Não',['Não','Sim'])],v=>{if(!v.code&&!v.second&&!n(v.income))delete state.entries[id];else state.entries[id]=v})}else if(cmd==='shifts'){edit('Gerir turnos',[field('code','Selecionar turno ou criar','select','Novo',['Novo',...state.shifts.map(s=>s.code)])],v=>{setTimeout(()=>act('shift:'+v.code),0)})}else if(cmd==='shift'){let s=shift(id)||{};edit('Turno',[field('code','Código','text',s.code),field('name','Nome','text',s.name),field('start','Início','time',s.start||'08:00'),field('end','Fim','time',s.end||'16:00'),field('color','Cor','color',s.color||'#007aff'),field('action','Ação','select','Guardar',['Guardar',...(s.code?['Apagar']:[])])],v=>{if(!v.code.trim()||!v.name.trim()){alert('Indica código e nome.');return false}if(v.code!==id&&shift(v.code)){alert('Código já existente.');return false}if(s.code&&['F','FER','FAL'].includes(s.code)&&(v.action==='Apagar'||v.code!==s.code)){alert('Código reservado.');return false}if(s.code&&Object.values(state.entries).some(e=>e.code===id||e.second===id)&&(v.action==='Apagar'||v.code!==id)){alert('Turno em utilização.');return false}state.shifts=state.shifts.filter(x=>x.code!==id);if(v.action!=='Apagar'){delete v.action;state.shifts.push(v)}})}else if(cmd==='finance')record('finance',id,'Movimento',o=>[field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','text',o.category),field('amount','Valor (€)','number',o.amount||0)]);else if(cmd==='goal')record('goals',id,'Objetivo',o=>[field('name','Nome','text',o.name),field('target','Meta (€)','number',o.target||0),field('current','Valor atual (€)','number',o.current||0)]);else if(cmd==='review')record('reviews',id,'Avaliação SIADAP',o=>[field('year','Primeiro ano do ciclo','number',o.year||new Date().getFullYear()),field('years','Anos válidos no biénio','select',o.years||'2',['1','2']),field('classification','Menção homologada','select',o.classification||'Bom',['Excelente','Muito Bom','Bom','Regular','Inadequado','Relevante','Adequado']),field('score','Nota quantitativa','number',o.score||0),field('objectives','Objetivos (texto)','text',o.objectives)]);else if(cmd==='usage')record('usage',id,'Progressão',o=>[field('year','Ano','number',o.year||new Date().getFullYear()),field('points','Pontos utilizados','number',o.points||8)]);else if(cmd==='profile'){let s=state.settings;edit('Perfil e remuneração',[field('name','Nome','text',s.name),field('profession','Profissão','select',s.profession,['Enfermagem','Medicina','Técnico Auxiliar de Saúde','Técnico Superior de Diagnóstico e Terapêutica','Assistente Operacional','Assistente Técnico','Outro']),...Object.entries({base:'Remuneração base (€)',meal:'Alimentação por dia (€)',irs:'IRS principal (%)',extraIrs:'IRS suplementar (%)',secondIrs:'IRS acumulação (%)',ss:'Segurança Social (%)',other:'Outros descontos fixos (€)',vacMonth:'Mês subsídio férias (1–12)',christmasMonth:'Mês subsídio Natal (1–12)'}).map(([k,l])=>field(k,l,'number',s[k]||0)),field('vac','Subsídio férias','select',s.vac,['não','duodécimos','integral']),field('christmas','Subsídio Natal','select',s.christmas,['não','duodécimos','integral'])],v=>{Object.assign(state.settings,v)})}else if(cmd==='adjust'){let o=state.adjustments[mk()]||{};edit('Valores manuais',[field('sup','Suplementos (€)','number',o.sup||0),field('ot','Horas extra (€)','number',o.ot||0),field('second','Acumulação (€)','number',o.second||0)],v=>{state.adjustments[mk()]=v})}else if(cmd==='holidays'){edit('Feriados municipais',[field('date','Dia (MM-DD)','text',''),field('action','Ação','select','Adicionar',['Adicionar','Remover'])],v=>{if(!/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(v.date)){alert('Formato MM-DD.');return false}state.holidays=state.holidays.filter(x=>x.date!==v.date);if(v.action==='Adicionar')state.holidays.push({date:v.date})})}else if(cmd==='backup')download('vencimento-'+today+'.json',JSON.stringify(state,null,2),'application/json');else if(cmd==='restore'){let input=document.createElement('input');input.type='file';input.accept='.json';input.onchange=async()=>{try{let v=JSON.parse(await input.files[0].text());if(v.version!==1||!['shifts','finance','goals','reviews','usage','holidays'].every(k=>Array.isArray(v[k]))||!v.entries||!v.settings||!v.adjustments)throw Error();if(confirm('Substituir todos os dados locais?')){state=v;save()}}catch{alert('Cópia inválida.')}};input.click()}else if(cmd==='reset'){if(confirm('Apagar definitivamente todos os dados locais?')){state=defaults();save()}}else if(cmd==='ics'){exportSchedule();return;let clean=s=>String(s).replace(/[\r\n]/g,' ').replace(/[,;\\]/g,'\\$&');download('vencimento-'+mk()+'.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Vencimento PWA//PT',...rows(mk()).flatMap(([d,e])=>[e.code,e.second].filter(Boolean).map((c,i)=>['BEGIN:VEVENT','UID:'+d+'-'+i+'@vencimento.local','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART;VALUE=DATE:'+d.replace(/-/g,''),'SUMMARY:'+clean(shift(c)?.name||c),'END:VEVENT'].join('\r\n'))),'END:VCALENDAR'].join('\r\n'),'text/calendar')}}
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;if(['finance-import','finance-budget'].includes(b.dataset.act))financeAction(b.dataset.act);else if(b.dataset.act.startsWith('select-'))handleDaySelection(b.dataset.act,b);else act(b.dataset.act)});$('ai').onclick=()=>{tab=6;render()};$('cancel').onclick=()=>$('modal').close();render();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.error);
 
@@ -367,4 +386,11 @@ document.addEventListener('click',event=>{
   if(button.dataset.act==='shifts'){event.preventDefault();event.stopImmediatePropagation();showShiftManager();}
   else if(button.dataset.act==='new-shift'){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:');}
   else if(button.dataset.act.startsWith('edit-shift:')){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:'+button.dataset.act.slice(11));}
+},true);
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-act]');
+  if(!button||!['finance-categories','finance-category'].includes(button.dataset.act))return;
+  event.preventDefault();event.stopImmediatePropagation();
+  if(button.dataset.act==='finance-category')$('modal').close();
+  financeAction(button.dataset.act);
 },true);
