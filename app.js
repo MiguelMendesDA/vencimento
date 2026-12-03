@@ -635,7 +635,7 @@ document.addEventListener('click',event=>{
   else if(action.startsWith('delete-day:')){event.preventDefault();event.stopImmediatePropagation();const id=action.slice(11);if(confirm('Apagar o turno deste dia?')){delete state.entries[id];$('modal').close();save('Turno apagado');}}
 },true);
 
-let qrReader=null;
+let qrReader=null,qrStopPromise=null,qrProcessing=false;
 function parseInvoiceQr(raw){
   let value=String(raw||'').trim();
   try{value=decodeURIComponent(value);}catch{}
@@ -654,8 +654,10 @@ function loadQrLibrary(){
 async function openInvoiceQr(){
   const dialog=$('qr-modal'),status=$('qr-status');
   if(!window.isSecureContext){status.textContent='A leitura da câmara requer uma ligação segura (HTTPS).';dialog.showModal();return;}
-  if(qrReader)stopInvoiceQr();
+  if(qrStopPromise)await qrStopPromise;
+  if(qrReader)await stopInvoiceQr();
   $('qr-reader').replaceChildren();
+  qrProcessing=false;
   dialog.showModal();status.textContent='A carregar o leitor…';
   try{
     await loadQrLibrary();
@@ -669,7 +671,9 @@ async function openInvoiceQr(){
 }
 function fillInvoiceFromQr(text){
   const status=$('qr-status'),data=parseInvoiceQr(text);
+  if(qrProcessing)return true;
   if(!Number.isFinite(data.amount)||data.amount<0){status.textContent='QR detetado, mas não encontrei o valor total da fatura.';return false;}
+  qrProcessing=true;
   const form=$('form');
   if(form.elements.amount)form.elements.amount.value=data.amount;
   if(form.elements.date)form.elements.date.value=data.date||today;
@@ -678,13 +682,18 @@ function fillInvoiceFromQr(text){
   let nif=form.elements.merchantNif;
   if(!nif){nif=document.createElement('input');nif.type='hidden';nif.name='merchantNif';form.append(nif);}
   nif.value=data.merchantNif;
-  stopInvoiceQr();
+  const appStatus=$('status');
+  appStatus.textContent='✅ Leitura concluída. Confirma e guarda a despesa.';
+  clearTimeout(fillInvoiceFromQr.statusTimer);
+  fillInvoiceFromQr.statusTimer=setTimeout(()=>{appStatus.textContent='';},4000);
+  void stopInvoiceQr();
   return true;
 }
 async function scanInvoicePhoto(file){
   const status=$('qr-status');
   if(!file)return;
-  if(qrReader)stopInvoiceQr();
+  if(qrStopPromise)await qrStopPromise;
+  if(qrReader)await stopInvoiceQr();
   $('qr-reader').replaceChildren();
   $('qr-modal').showModal();
   status.textContent='A ler a fotografia…';
@@ -705,7 +714,16 @@ async function scanInvoicePhoto(file){
     if(!fillInvoiceFromQr(decoded))status.textContent='Não encontrei um QR Code de fatura. Fotografa o código completo e com boa luz.';
   }catch{status.textContent='Não foi possível ler o QR Code da fotografia. Tenta aproximar e fotografar novamente.';}
 }
-function stopInvoiceQr(){if(qrReader){qrReader.stop().catch(()=>{});qrReader.clear().catch(()=>{});qrReader=null;}if($('qr-modal').open)$('qr-modal').close();}
+function stopInvoiceQr(){
+  if(qrStopPromise)return qrStopPromise;
+  const reader=qrReader;
+  qrReader=null;
+  qrStopPromise=(async()=>{
+    if(reader){try{await reader.stop();}catch{}try{await reader.clear();}catch{}}
+    if($('qr-modal').open)$('qr-modal').close();
+  })().finally(()=>{qrStopPromise=null;});
+  return qrStopPromise;
+}
 document.addEventListener('click',event=>{const button=event.target.closest('[data-act="finance-qr"]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();openInvoiceQr();},true);
 $('qr-cancel').addEventListener('click',stopInvoiceQr);
 $('qr-capture').addEventListener('click',()=>{$('qr-file').value='';$('qr-file').click();});
