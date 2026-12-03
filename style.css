@@ -125,7 +125,8 @@ a { color: var(--accent); }
 .finance-pill span:last-child { display: grid; gap: 1px; min-width: 0; }
 .finance-pill strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
 .finance-pill small { font-size: .78rem; }
-.finance-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.finance-pills { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.finance-pills .finance-pill { width: 100%; margin: 0; }
 .finance-expense-calendar {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
