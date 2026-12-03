@@ -6,7 +6,7 @@ import { PayslipMonthlyEstimator } from './PayslipMonthlyEstimate.js';
 import { SupplementCalculator } from './SupplementCalculator.js';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), money=v=>Number(v||0).toLocaleString('pt-PT',{style:'currency',currency:'EUR'}), n=v=>Number(v)||0, dateKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, today=dateKey(new Date()), uid=()=>crypto.randomUUID?.()||String(Date.now()+Math.random());
 const defaultFinanceCategories=['Casa','Alimentação','Transportes','Saúde','Família','Lazer','Telecomunicações','Subscrições','Poupança','Outros'];
-const defaults=()=>({version:1,shifts:[{code:'F',name:'Folga',color:'#27AE60',start:'00:00',end:'00:00'},{code:'FER',name:'Férias',color:'#7F8C8D',start:'00:00',end:'00:00'},{code:'FAL',name:'Falta',color:'#C0392B',start:'00:00',end:'00:00'}],entries:{},finance:[],financeCategories:defaultFinanceCategories,financeBudgets:{},goals:[],reviews:[],usage:[],holidays:[],settings:{name:'',profession:'Enfermagem',base:0,meal:0,irs:0,extraIrs:0,ss:0,other:0,vac:'não',christmas:'não',vacMonth:6,christmasMonth:11},adjustments:{}});
+const defaults=()=>({version:1,shifts:[{code:'F',name:'Folga',color:'#27AE60',start:'00:00',end:'00:00'},{code:'FER',name:'Férias',color:'#7F8C8D',start:'00:00',end:'00:00'},{code:'FAL',name:'Falta',color:'#C0392B',start:'00:00',end:'00:00'}],entries:{},finance:[],financeCategories:defaultFinanceCategories,financeMerchants:[],financeBudgets:{},goals:[],reviews:[],usage:[],holidays:[],settings:{name:'',profession:'Enfermagem',base:0,meal:0,irs:0,extraIrs:0,ss:0,other:0,vac:'não',christmas:'não',vacMonth:6,christmasMonth:11},adjustments:{}});
 let state=defaults();try{const raw=localStorage.getItem('vencimento-v1') ?? localStorage.getItem('shiftly-v1');if(raw)state=JSON.parse(raw)}catch(e){alert('Não foi possível ler os dados locais.')}let tab=0,month=new Date();month.setDate(1);const save=(message = 'Alterações guardadas')=>{let saved = false;
   try {
     localStorage.setItem('vencimento-v1', JSON.stringify(state));
@@ -123,10 +123,10 @@ function calendar(){
     const chips = codes.map(code => {
       const color = shift(code)?.color;
       const isExtra = extraCodes.has(code);
-      const accent = isExtra ? '#ff9f0a' : /^#[0-9a-f]{6}$/i.test(color) ? color : '#777777';
+      const accent = /^#[0-9a-f]{6}$/i.test(color) ? color : '#777777';
       return `<span class="chip${isExtra ? ' extra-chip' : ''}" style="--shift-color:${accent}"${isExtra ? ' title="Turno extra"' : ''}>${esc(code)}</span>`;
     }).join('');
-    cells += `<button class="day${isToday?' today':''}${weekend?' weekend':''}" data-act="${selectingDays ? 'select-day' : 'day'}:${key}" aria-label="${esc(label)}" ${selectingDays ? `aria-pressed="${selectedDays.has(key)}"` : ''} ${isToday?'aria-current="date"':''}><span class="day-number">${day}${holiday?'<i class="holiday-dot"></i>':''}</span>${chips}</button>`;
+    cells += `<button class="day${isToday?' today':''}${weekend?' weekend':''}${extraCodes.size?' has-extra':''}" data-act="${selectingDays ? 'select-day' : 'day'}:${key}" aria-label="${esc(label)}" ${selectingDays ? `aria-pressed="${selectedDays.has(key)}"` : ''} ${isToday?'aria-current="date"':''}><span class="day-number">${day}${holiday?'<i class="holiday-dot"></i>':''}</span>${chips}</button>`;
   }
   return `<section class="calendar" aria-label="Calendário de turnos">${cells}</section>`;
 }
@@ -264,10 +264,11 @@ function finance(){
   const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal}=current;
   const budget=n(state.financeBudgets?.[mk()]);
   return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
-    card('Rendimento do recibo de '+receiptLabel,row('Líquido estimado',money(estimatedNet))+
+    card('Rendimentos do agregado',row('Rendimento do recibo de '+receiptLabel,money(estimatedNet))+
       (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
-      btn('Editar rendimento','finance-import','primary'))+
-    card('Rendimento do companheiro',partnerIncome ? row('Valor registado',money(partnerIncome.amount))+row('Data',partnerIncome.date)+btn('Editar rendimento','finance-partner')+btn('Remover rendimento','finance-partner-remove','danger') : '<p class="muted">Adiciona o rendimento do companheiro para calcular o total do agregado.</p>'+btn('Adicionar rendimento','finance-partner','primary'))+
+      btn('Editar rendimento','finance-import','primary')+
+      '<h3>Rendimento do companheiro</h3>'+
+      (partnerIncome ? row('Valor registado',money(partnerIncome.amount))+row('Data',partnerIncome.date)+btn('Editar rendimento','finance-partner')+btn('Remover rendimento','finance-partner-remove','danger') : '<p class="muted">Adiciona o rendimento do companheiro para calcular o total do agregado.</p>'+btn('Adicionar rendimento','finance-partner','primary')))+
     card('Orçamento do período',row('Limite de despesas',budget?money(budget):'Por definir')+
       (budget?row(expenses>budget?'Acima do orçamento':'Ainda disponível',money(Math.abs(budget-expenses)))+`<div class="bar"><i style="width:${Math.min(100,expenses/budget*100)}%"></i></div>`:'')+
       row('Poupança e investimento',money(reserved))+btn('Definir orçamento','finance-budget'))+
@@ -418,9 +419,17 @@ function render() {
   renderedTab = tab;
 }
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions),field('directDebit','Paga por débito direto','checkbox',o.directDebit && !o.creditCard?'true':''),
-    field('creditCard','Pago com cartão de crédito','checkbox',o.creditCard?'true':'')]}
-function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.category=v.type==='Despesa'?v.category:'';v.recurrenceWeekday=v.recurrence==='weekly'?v.recurrenceWeekday:null;v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.creditCard=v.type==='Despesa' && v.creditCard==='true';v.directDebit=v.type==='Despesa' && !v.creditCard && v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})});
+function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());const merchantField=o.type==='Despesa'?field('merchant','Comerciante','text',o.merchant||''):null;return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),merchantField,field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions),field('directDebit','Paga por débito direto','checkbox',o.directDebit && !o.creditCard?'true':''),
+    field('creditCard','Pago com cartão de crédito','checkbox',o.creditCard?'true':'')].filter(Boolean)}
+function rememberMerchant(movement){
+  if(movement.type!=='Despesa'||!movement.merchant)return;
+  state.financeMerchants??=[];
+  const key=String(movement.merchantNif||movement.merchant).trim().toLocaleLowerCase();
+  const known=state.financeMerchants.find(item=>item.key===key);
+  const saved={key,merchant:movement.merchant,merchantNif:String(movement.merchantNif||'').trim(),category:movement.category||'Outros',description:movement.name||movement.merchant};
+  if(known)Object.assign(known,saved);else state.financeMerchants.push(saved);
+}
+function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.category=v.type==='Despesa'?v.category:'';v.merchant=v.type==='Despesa'?String(v.merchant||'').trim():'';v.merchantNif=v.type==='Despesa'?String(v.merchantNif||'').trim():'';v.recurrenceWeekday=v.recurrence==='weekly'?v.recurrenceWeekday:null;v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.creditCard=v.type==='Despesa' && v.creditCard==='true';v.directDebit=v.type==='Despesa' && !v.creditCard && v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);const movement={...old,...v,id:old?.id||uid()};state[collection].push(movement);if(collection==='finance')rememberMerchant(movement)});
   if(collection==='finance' && old){
     const remove=document.createElement('button');
     remove.type='button'; remove.className='danger'; remove.textContent='Apagar'; remove.dataset.act='remove-movement';
@@ -432,6 +441,15 @@ function act(a){if(a==='notification-permission'){enableNotifications();return;}
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;if(['finance-import','finance-budget','finance-next','finance-partner','finance-partner-remove'].includes(b.dataset.act))financeAction(b.dataset.act);else if(b.dataset.act.startsWith('select-'))handleDaySelection(b.dataset.act,b);else act(b.dataset.act)});$('ai').onclick=()=>{tab=6;render()};$('cancel').onclick=()=>$('modal').close();render();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.error);
 
 document.addEventListener('submit',e=>{if(e.target.matches('[data-settings-form]')){e.preventDefault();saveSettings(state,e.target);save();checkNotifications();}});
+document.addEventListener('input',e=>{
+  if(e.target.name!=='merchant')return;
+  const merchant=String(e.target.value||'').trim().toLocaleLowerCase();
+  const known=(state.financeMerchants||[]).find(item=>item.key===merchant);
+  if(!known)return;
+  const form=e.target.form;
+  if(form?.elements.name&&!form.elements.name.value.trim())form.elements.name.value=known.description||known.merchant;
+  if(form?.elements.category&&(!form.elements.category.value||form.elements.category.value==='Outros'))form.elements.category.value=known.category||'Outros';
+});
 document.addEventListener('change',async e=>{if(e.target.id!=='profile-photo')return;const file=e.target.files[0];if(!file)return;if(!file.type.startsWith('image/')||file.size>2*1024*1024){alert('Escolhe uma imagem até 2 MB.');return;}const reader=new FileReader();reader.onload=()=>{state.settings.photo=reader.result;save();};reader.readAsDataURL(file);});
 
 function secondJobList(){const list=(state.secondJobEntries||[]).filter(e=>e.date.startsWith(mk()));return card('Acumulação',btn('+ Registar turno','secondjob:new')+list.map(e=>{const r=(state.rateRules||[]).find(r=>r.id===e.rateRuleID);return row(btn(esc(e.date)+' · '+esc(r?.code||'Turno removido'),'secondjob:'+e.id),esc((state.workplaces||[]).find(w=>w.id===r?.workplaceID)?.name||''));}).join(''));}
