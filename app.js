@@ -316,13 +316,30 @@ function expenseStatistics(current){
     </div>
     <h3>Categorias · ${formatMonth(current.periodKey,'numeric')}</h3>${breakdown||'<p class="muted">Sem despesas neste período.</p>'}`);
 }
+function financeExpenseCalendar(current){
+  const start=new Date(current.period.start+'T00:00:00');
+  const end=new Date(current.period.end+'T00:00:00');
+  const last=new Date(end);last.setDate(last.getDate()-1);
+  const totals=new Map();
+  for(const item of current.periodExpenses)totals.set(item.date,(totals.get(item.date)||0)+n(item.amount));
+  const weekdays=['2ª','3ª','4ª','5ª','6ª','Sáb','Dom'];
+  const leading=(start.getDay()+6)%7;
+  const cells=weekdays.map(day=>`<div class="finance-weekday" aria-hidden="true">${day}</div>`).join('')+
+    '<div class="finance-calendar-spacer" aria-hidden="true"></div>'.repeat(leading);
+  let days='';
+  for(const date=new Date(start);date<end;date.setDate(date.getDate()+1)){
+    const key=dateKey(date),amount=totals.get(key)||0,monthLabel=date.getDate()===1||key===current.period.start?date.toLocaleDateString('pt-PT',{month:'short'}):'';
+    days+=`<div class="finance-day ${amount?'has-expense':''} ${key===today?'is-today':''}" aria-label="${date.toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}: ${money(amount)}"><span>${monthLabel?`${date.getDate()} ${monthLabel}`:date.getDate()}</span>${amount?`<strong>${money(amount)}</strong>`:'<small>—</small>'}</div>`;
+  }
+  return card('Despesas por dia',`<p class="muted">Total de cada dia do período financeiro. Compras com cartão aparecem na secção própria.</p><div class="finance-expense-calendar" aria-label="Despesas por dia de ${current.period.start} a ${dateKey(last)}">${cells}${days}</div>`);
+}
 function finance(){
   const current=financialSummary(mk(),state.finance);
   const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,unpaidDirectDebitExpenses,unpaidDirectDebitTotal}=current;
   const budget=n(state.financeBudgets?.[mk()]);
   const unpaidLabel='Débitos diretos por pagar';
   const fixedPill=`<div class="finance-pill ${unpaidDirectDebitExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidDirectDebitExpenses.length?'🏦':'✅'}</span><span><strong>${money(unpaidDirectDebitTotal)}</strong><small>${unpaidDirectDebitExpenses.length?`${unpaidDirectDebitExpenses.length} ${unpaidLabel}`:'Débitos diretos pagos'}</small></span></div>`;
-  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>${fixedPill}`+
+  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>${fixedPill}`+financeExpenseCalendar(current)+
     card('Rendimentos do agregado',row('Rendimento do recibo de '+receiptLabel,money(estimatedNet))+
       (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
       btn('Editar rendimento','finance-import','primary')+
