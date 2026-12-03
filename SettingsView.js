@@ -8,7 +8,6 @@ export function settingsView(state, {card,btn,esc,money}) {
     'Remuneração':[['remunerationMode','Tipo',['publicSector','privateSector']],...(ProfessionCatalog.option(s.profession).id==='nursing'?[['remunerationIndex','Índice remuneratório',RemunerationTable.map(o=>String(o.index))]]:[]),['base','Salário base mensal (€)','number'],['baseRValue','Valor base por hora (€)','number'],['irs','IRS (%)','number'],['extraIrs','IRS suplementar (%)','number'],['ss','Segurança Social (%)','number']],
     'Alimentação e subsídios':[['includeMealAllowance','Subsídio de alimentação','boolean'],['meal','Alimentação diária (€)','number'],['mealAllowancePaymentMode','Pagamento',['cash','card']],['vac','Subsídio de férias',['não','duodécimos','integral']],['christmas','Subsídio de Natal',['não','duodécimos','integral']],['vacMonth','Mês de férias','month'],['christmasMonth','Mês de Natal','month']],
     'Período de cálculo':[['dayStart','Início diurno / fim noturno','time'],['dayEnd','Fim diurno / início noturno','time']],
-    'Acumulação':[['secondIrs','IRS acumulação (%)','number']],
     'Notificações':[['shiftNotificationsEnabled','Lembretes dos turnos','boolean'],['shiftNotificationLeadMinutes','Antecedência (minutos)',['15','30','60','120','240','1440']]]
   };
   const labels={publicSector:'Emprego público',privateSector:'Privado',cash:'Dinheiro',card:'Cartão'};
@@ -18,12 +17,15 @@ export function settingsView(state, {card,btn,esc,money}) {
   let html='<p class="notice">Configura o teu perfil e as regras usadas no recibo. Guarda cada secção após editar.</p>';
   for(const [title,fields] of Object.entries(groups)) html+=card(title,`<form data-settings-form><div class="settings-grid">${fields.map(([k,l,t])=>input(k,l,t,values[k])).join('')}</div><button class="primary emoji-action" aria-label="Guardar ${esc(title.toLowerCase())}" title="Guardar">💾<span class="sr-only">Guardar ${title.toLowerCase()}</span></button></form>`);
   const collections={workplaces:['Empregos adicionais','name'],rateRules:['Turnos de acumulação','code'],premiums:['Escalões de acumulação','title'],privateRules:['Regras de majoração do privado','title'],otherDeductions:['Outros descontos','name'],monthlyIRSRates:['IRS por mês','period']};
-  const renderCollection=(key,[title,label],workplaceID='')=>`<div class="settings-subsection"><h3>${title}</h3>${btn('+ Adicionar',`config:${key}:new${workplaceID?':'+workplaceID:''}`)}${(state[key]||[]).filter(x=>!workplaceID||x.workplaceID===workplaceID).map(x=>`<div class="row">${btn(esc(x[label]||`${x.year||''}-${x.month||''}`),`config:${key}:${x.id}`)+`<small>${esc((state.workplaces||[]).find(w=>w.id===x.workplaceID)?.name||'')}${x.isEnabled===false?' · Inativo':''}</small></div>`}</div>`).join('')}</div>`;
+  const renderCollection=(key,[title,label],workplaceID='',heading=true)=>{
+    const items=(state[key]||[]).filter(x=>workplaceID?x.workplaceID===workplaceID:key==='privateRules'?!x.workplaceID:true);
+    return `<div class="settings-subsection"><div class="settings-section-heading">${heading?`<h3>${esc(title)} <small>(${items.length})</small></h3>`:'<span></span>'}<button type="button" class="emoji-action" data-act="config:${key}:new${workplaceID?':'+esc(workplaceID):''}" aria-label="Adicionar: ${esc(title)}" title="Adicionar: ${esc(title)}">➕</button></div>${items.map(x=>`<div class="settings-record">${btn(esc(x[label]||`${x.year||''}-${x.month||''}`),`config:${key}:${x.id}`)}<small>${x.isEnabled===false?'Inativo':'›'}</small></div>`).join('')||'<p class="settings-empty">Sem registos. Usa ➕ para adicionar.</p>'}</div>`;
+  };
   const groupedKeys=['rateRules','premiums','privateRules'];
-  const workplaceGroups=(state.workplaces||[]).map(workplace=>`<div class="employment-group"><h3>💼 ${esc(workplace.name)} ${btn('✏️',`config:workplaces:${workplace.id}`)}</h3>${groupedKeys.map(key=>renderCollection(key,collections[key],workplace.id)).join('')}</div>`).join('');
+  const workplaceGroups=(state.workplaces||[]).map(workplace=>`<div class="employment-group"><h3>💼 ${esc(workplace.name)} ${btn('✏️',`config:workplaces:${workplace.id}`)}</h3><p class="muted">IRS de acumulação: ${Number(workplace.secondIrs??state.settings.secondIrs??0)}%</p>${groupedKeys.map(key=>renderCollection(key,collections[key],workplace.id)).join('')}</div>`).join('');
   const unassigned=(state.privateRules||[]).some(rule=>!rule.workplaceID)?renderCollection('privateRules',collections.privateRules):'';
-  html+=card('Empregos e regras',btn('+ Adicionar','config:workplaces')+workplaceGroups+unassigned);
-  for(const [key,value] of Object.entries(collections).slice(4)) html+=card(value[0],renderCollection(key,value));
+  html+=card('Acumulação',btn('+ Adicionar','config:workplaces')+workplaceGroups+unassigned);
+  for(const [key,value] of Object.entries(collections).slice(4)) html+=card(value[0],renderCollection(key,value,'',false));
   html+=card('Foto de perfil',`${s.photo?`<img src="${esc(s.photo)}" width="72" height="72" style="border-radius:50%;object-fit:cover" alt="Foto de perfil">`:''}<label>Adicionar ou alterar foto<input type="file" accept="image/*" id="profile-photo"></label>${btn('Remover foto','config:photo')}`);
   html+=card('Horário',btn('Gerir turnos','shifts')+btn('Feriados municipais','holidays')+btn('Exportar calendário','ics'));
   html+=card('Avisos e calendário',btn('Autorizar notificações','notification-permission')+btn('Exportar turnos com lembretes','ics')+'<p class="notice">Os avisos do navegador funcionam com a app aberta. Para receber avisos com a app fechada, importa os turnos com lembretes no teu calendário. Depois de alterar o horário, volta a exportar.</p>');
@@ -49,7 +51,7 @@ export function editConfiguration(state,action,{edit,field,uid}) {
   const selectedWorkplaceID=contextWorkplaceID||state[key]?.find(x=>x.id===id)?.workplaceID||'';
   if(key==='photo'){delete state.settings.photo;return;}
   const schemas={
-    workplaces:[['name','Nome']],
+    workplaces:[['name','Nome'],['secondIrs','IRS acumulação (%)','number']],
     rateRules:[['workplaceID','Emprego', (state.workplaces||[]).filter(w=>!selectedWorkplaceID||w.id===selectedWorkplaceID).map(w=>({value:w.id,label:w.name}))],['code','Sigla'],['dayCategory','Tipo',['weekday','weekend']],['start','Início','time'],['end','Fim','time'],['hourlyRate','Valor/hora (€)','number']],
     premiums:[['rateRuleID','Aplicar ao turno (vazio = emprego inteiro)',[{value:'',label:'Todo o emprego'},...(state.rateRules||[]).filter(r=>!selectedWorkplaceID||r.workplaceID===selectedWorkplaceID).map(r=>({value:r.id,label:r.code+' · '+((state.workplaces||[]).find(w=>w.id===r.workplaceID)?.name||'')}))]],['workplaceID','Emprego',(state.workplaces||[]).filter(w=>!selectedWorkplaceID||w.id===selectedWorkplaceID).map(w=>w.id)],['title','Nome'],['fromHours','A partir de horas','number'],['toHours','Até horas (0 = sem limite)','number'],['premiumPercent','Majoração (%)','number'],['isEnabled','Ativo',['Sim','Não']]],
     privateRules:[['workplaceID','Emprego',(state.workplaces||[]).filter(w=>!selectedWorkplaceID||w.id===selectedWorkplaceID).map(w=>w.id)],['title','Nome'],['dayKind','Tipo de dia',['weekday','weekend','saturday','sunday','holiday','any']],['start','Início','time'],['end','Fim','time'],['majorationPercent','Majoração (%)','number'],['isEnabled','Ativo',['Sim','Não']]],
@@ -59,6 +61,7 @@ export function editConfiguration(state,action,{edit,field,uid}) {
   if(!schemas[key])return;
   if(['rateRules','premiums','privateRules'].includes(key)&&!state.workplaces?.length){alert('Adiciona primeiro um emprego.');return;}
   state[key]??=[]; const old=state[key].find(x=>x.id===id)||{year:new Date().getFullYear(),month:new Date().getMonth()+1,start:'08:00',end:'16:00'};
+  if(key==='workplaces'&&old.secondIrs==null)old.secondIrs=state.settings.secondIrs??0;
   const optionLabels={weekday:'Semana',weekend:'Fim de semana',saturday:'Sábado',sunday:'Domingo',holiday:'Feriado / descanso',any:'Qualquer dia',fixed:'Valor fixo',rate:'Percentagem'};
   for(const entry of schemas[key])if(Array.isArray(entry[2]))entry[2]=entry[2].map(o=>typeof o==='string'?{value:o,label:optionLabels[o]||o}:o);
   edit('Editar configuração',schemas[key].map(([k,l,t])=>field(k,l,Array.isArray(t)?'select':t||'text',k==='isEnabled'?(old[k]===false?'Não':'Sim'):old[k]??(t==='number'?0:t==='time'?'00:00':Array.isArray(t)?(t[0]?.value??t[0]):''),Array.isArray(t)?t:[])).concat(field('action','Ação','select','Guardar',['Guardar',...(id?['Apagar']:[])])),v=>{
@@ -72,6 +75,8 @@ export function editConfiguration(state,action,{edit,field,uid}) {
     if(['rateRules','premiums','privateRules'].includes(key)&&!(state.workplaces||[]).some(w=>w.id===v.workplaceID)){alert('Seleciona um emprego.');return false;}
     if(key==='premiums'&&v.rateRuleID&&!(state.rateRules||[]).some(r=>r.id===v.rateRuleID&&r.workplaceID===v.workplaceID)){alert('O turno deve pertencer ao emprego selecionado.');return false;}
     if(key==='premiums'&&v.toHours>0&&v.toHours<v.fromHours){alert('O limite final deve ser maior que o inicial.');return false;}
+    if(key==='rateRules')v.irsRatePercent=Number((state.workplaces||[]).find(w=>w.id===v.workplaceID)?.secondIrs??state.settings.secondIrs??0);
+    if(key==='workplaces'&&id)state.rateRules=(state.rateRules||[]).map(rule=>rule.workplaceID===id?{...rule,irsRatePercent:Number(v.secondIrs||0)}:rule);
     delete v.action;state[key]=state[key].filter(x=>x.id!==id && !(key==='monthlyIRSRates'&&x.year===v.year&&x.month===v.month));state[key].push({...old,...v,id:id||uid()});
   });
 }
