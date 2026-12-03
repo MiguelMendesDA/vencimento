@@ -270,9 +270,12 @@ function financialSummary(periodKey, ledger){
   const periodExpenses = items.filter(item => item.type === 'Despesa' && !item.creditCard);
   const cardExpenses = items.filter(item => item.type === 'Despesa' && item.creditCard);
   const sumAmounts = entries => entries.reduce((sum,item) => sum+n(item.amount),0);
+  const fixedExpenses = periodExpenses.filter(item => item.fixed || item.sourceFixedId);
+  const activePeriod = today >= period.start && today < period.end;
+  const unpaidFixedExpenses = activePeriod ? fixedExpenses.filter(item => item.date >= today) : [];
   const income=total('Rendimento'), expenses=sumAmounts(periodExpenses), reserved=total('Poupança')+total('Investimento');
   const directDebitTotal=sumAmounts(periodExpenses.filter(item => item.directDebit));
-  return {periodKey,period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,periodExpenses,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,balance:income-expenses-reserved};
+  return {periodKey,period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,periodExpenses,cardExpenses,fixedExpenses,unpaidFixedExpenses,unpaidFixedTotal:sumAmounts(unpaidFixedExpenses),sumAmounts,income,expenses,reserved,directDebitTotal,balance:income-expenses-reserved};
 }
 function expenseStatistics(current){
   const ledger=[...state.finance];
@@ -294,7 +297,7 @@ function expenseStatistics(current){
   }
   const breakdown=[...totals].sort((a,b)=>b[1]-a[1]).map(([category,value])=>
     row(esc(category),money(value))+`<div class="bar"><i style="width:${current.expenses?Math.max(0,Math.min(100,100*value/current.expenses)):0}%"></i></div>`).join('');
-  const fixedExpenses=current.periodExpenses.filter(item=>item.fixed);
+  const fixedExpenses=current.periodExpenses.filter(item=>item.fixed || item.sourceFixedId);
   const fixedTotal=current.sumAmounts(fixedExpenses);
   const share=value=>current.income?`${(value/current.income*100).toLocaleString('pt-PT',{maximumFractionDigits:1})}%`:'—';
   return card('Estatísticas de despesas',`<h3>Últimos seis períodos</h3>
@@ -314,9 +317,11 @@ function expenseStatistics(current){
 }
 function finance(){
   const current=financialSummary(mk(),state.finance);
-  const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal}=current;
+  const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,unpaidFixedExpenses,unpaidFixedTotal}=current;
   const budget=n(state.financeBudgets?.[mk()]);
-  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
+  const unpaidLabel=unpaidFixedExpenses.length===1?'despesa fixa por pagar':'despesas fixas por pagar';
+  const fixedPill=`<div class="finance-pill ${unpaidFixedExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidFixedExpenses.length?'🧾':'✅'}</span><span><strong>${money(unpaidFixedTotal)}</strong><small>${unpaidFixedExpenses.length?`${unpaidFixedExpenses.length} ${unpaidLabel}`:'Despesas fixas pagas'}</small></span></div>`;
+  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>${fixedPill}`+
     card('Rendimentos do agregado',row('Rendimento do recibo de '+receiptLabel,money(estimatedNet))+
       (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
       btn('Editar rendimento','finance-import','primary')+
@@ -496,6 +501,14 @@ function act(a){if(a==='notification-permission'){enableNotifications();return;}
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;if(['finance-import','finance-budget','finance-next','finance-partner','finance-partner-remove'].includes(b.dataset.act))financeAction(b.dataset.act);else if(b.dataset.act.startsWith('select-'))handleDaySelection(b.dataset.act,b);else act(b.dataset.act)});$('ai').onclick=()=>{tab=6;render()};$('cancel').onclick=()=>$('modal').close();render();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.error);
 
 document.addEventListener('submit',e=>{if(e.target.matches('[data-settings-form]')){e.preventDefault();saveSettings(state,e.target);save();checkNotifications();}});
+document.addEventListener('change',e=>{
+  if(e.target.name!=='remunerationMode'||!e.target.closest('[data-settings-form]'))return;
+  const form=e.target.form,privateMode=e.target.value==='privateSector';
+  const index=form.querySelector('[data-public-index]');
+  if(index){index.hidden=privateMode;index.querySelector('select').disabled=privateMode;}
+  const rules=form.parentElement.querySelector('[data-main-majorations]');
+  if(rules)rules.hidden=!privateMode;
+});
 document.addEventListener('input',e=>{
   if(e.target.name!=='merchant')return;
   const merchant=String(e.target.value||'').trim().toLocaleLowerCase(),merchantNif=merchant.replace(/^nif\s*/,'');

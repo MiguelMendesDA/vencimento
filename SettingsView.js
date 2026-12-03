@@ -15,8 +15,8 @@ export function settingsView(state, {card,btn,esc,money}) {
   const salary=new SalarySettings();
   const values={...salary,shiftNotificationsEnabled:false,shiftNotificationLeadMinutes:60,...s,dayStart:s.dayStart||'07:00',dayEnd:s.dayEnd||'20:00'};
   let html='<p class="notice">Configura o teu perfil e as regras usadas no recibo. Guarda cada secção após editar.</p>';
-  for(const [title,fields] of Object.entries(groups)) html+=card(title,`<form data-settings-form><div class="settings-grid">${fields.map(([k,l,t])=>input(k,l,t,values[k])).join('')}</div><button class="primary emoji-action" aria-label="Guardar ${esc(title.toLowerCase())}" title="Guardar">💾<span class="sr-only">Guardar ${title.toLowerCase()}</span></button></form>`);
-  const collections={workplaces:['Empregos adicionais','name'],rateRules:['Turnos de acumulação','code'],premiums:['Escalões de acumulação','title'],privateRules:['Regras de majoração do privado','title'],otherDeductions:['Outros descontos','name'],monthlyIRSRates:['IRS por mês','period']};
+
+  const collections={workplaces:['Empregos adicionais','name'],rateRules:['Turnos','code'],premiums:['Escalões','title'],privateRules:['Regras de majoração','title'],otherDeductions:['Outros descontos','name'],monthlyIRSRates:['IRS por mês','period']};
   const ruleSummary=(key,x)=>{
     if(key==='premiums')return `${x.fromHours||0}–${Number(x.toHours)>0?x.toHours:'∞'} h/mês · +${x.premiumPercent||0}% · ${x.rateRuleID?(state.rateRules||[]).find(r=>r.id===x.rateRuleID)?.code||'Turno':'Todo o emprego'}`;
     if(key==='privateRules')return `${({weekday:'Dias úteis',weekend:'Fim de semana',saturday:'Sábado',sunday:'Domingo',holiday:'Feriados',any:'Todos os dias'})[x.dayKind]||x.dayKind} · ${x.start||'00:00'}–${x.end||'00:00'} · +${x.majorationPercent||0}%`;
@@ -25,13 +25,14 @@ export function settingsView(state, {card,btn,esc,money}) {
   };
   const renderCollection=(key,[title,label],workplaceID='',heading=true)=>{
     const items=(state[key]||[]).filter(x=>workplaceID?x.workplaceID===workplaceID:key==='privateRules'?!x.workplaceID:true);
-    return `<div class="settings-subsection"><div class="settings-section-heading">${heading?`<h3>${esc(title)} <small>(${items.length})</small></h3>`:'<span></span>'}<button type="button" class="emoji-action" data-act="config:${key}:new${workplaceID?':'+esc(workplaceID):''}" aria-label="Adicionar: ${esc(title)}" title="Adicionar: ${esc(title)}">➕</button></div>${items.map(x=>`<div class="settings-record">${btn(esc(x[label]||`${x.year||''}-${x.month||''}`)+`<small class="finance-meta">${esc(ruleSummary(key,x))}</small>`,`config:${key}:${x.id}`)}<small>${x.isEnabled===false?'Inativo':'›'}</small></div>`).join('')||'<p class="settings-empty">Sem registos. Usa ➕ para adicionar.</p>'}</div>`;
+    return `<div class="settings-subsection"><div class="settings-section-heading">${heading?`<h3>${esc(title)} <small>(${items.length})</small></h3>`:'<span></span>'}<button type="button" class="emoji-action" data-act="config:${key}:new${workplaceID?':'+esc(workplaceID):''}" aria-label="Adicionar: ${esc(title)}" title="Adicionar: ${esc(title)}">➕</button></div>${items.map(x=>`<div class="settings-record">${btn((['premiums','privateRules'].includes(key)?esc(ruleSummary(key,x)):esc(x[label]||`${x.year||''}-${x.month||''}`)+`<small class="finance-meta">${esc(ruleSummary(key,x))}</small>`),`config:${key}:${x.id}`)}<small>${x.isEnabled===false?'Inativo':'›'}</small></div>`).join('')||'<p class="settings-empty">Sem registos. Usa ➕ para adicionar.</p>'}</div>`;
   };
-  const groupedKeys=['rateRules','premiums','privateRules'];
+  for(const [title,fields] of Object.entries(groups)) html+=card(title,`<form data-settings-form><div class="settings-grid">${fields.map(([k,l,t])=>k==='remunerationIndex'?input(k,l,t,values[k]).replace('<label>',`<label data-public-index ${values.remunerationMode==='privateSector'?'hidden':''}>`).replace('<select ',`<select ${values.remunerationMode==='privateSector'?'disabled':''} `):input(k,l,t,values[k])).join('')}</div><button class="primary emoji-action" aria-label="Guardar ${esc(title.toLowerCase())}" title="Guardar">💾<span class="sr-only">Guardar ${title.toLowerCase()}</span></button></form>${title==='Remuneração'?`<div data-main-majorations ${values.remunerationMode==='privateSector'?'':'hidden'}>${renderCollection('privateRules',['Majorações do emprego principal','title'])}</div>`:''}`);
+  const groupedKeys=['rateRules','privateRules','premiums'];
   const workplaceGroups=(state.workplaces||[]).map(workplace=>`<div class="employment-group"><h3>💼 ${esc(workplace.name)} ${btn('✏️',`config:workplaces:${workplace.id}`)}</h3><p class="muted">IRS de acumulação: ${Number(workplace.secondIrs??state.settings.secondIrs??0)}%</p>${groupedKeys.map(key=>renderCollection(key,collections[key],workplace.id)).join('')}</div>`).join('');
-  const unassigned=card('Majorações do emprego principal',renderCollection('privateRules',['Regras do regime privado','title']));
+
   html+=card('Acumulação',btn('+ Adicionar','config:workplaces')+workplaceGroups+(workplaceGroups?'':'<p class="settings-empty">Adiciona um emprego para configurar turnos, escalões e majorações.</p>')+'<p class="notice">Escalões: horas acumuladas por mês e por emprego ou turno. Majorações por horário: aplica-se a maior percentagem em cada minuto. Os dois acréscimos somam-se sobre o valor base.</p>');
-  html+=unassigned;
+
   for(const [key,value] of Object.entries(collections).slice(4)) html+=card(value[0],renderCollection(key,value,'',false));
   html+=card('Foto de perfil',`${s.photo?`<img src="${esc(s.photo)}" width="72" height="72" style="border-radius:50%;object-fit:cover" alt="Foto de perfil">`:''}<label>Adicionar ou alterar foto<input type="file" accept="image/*" id="profile-photo"></label>${btn('Remover foto','config:photo')}`);
   html+=card('Horário',btn('Gerir turnos','shifts')+btn('Feriados municipais','holidays')+btn('Exportar calendário','ics'));
@@ -66,6 +67,7 @@ export function editConfiguration(state,action,{edit,field,uid}) {
     monthlyIRSRates:[['year','Ano','number'],['month','Mês (1–12)','number'],['irsRatePercent','IRS (%)','number'],['overtimeIrsRatePercent','IRS suplementar (%)','number'],['secondJobIrsRatePercent','IRS acumulação (%)','number']]
   };
   if(!schemas[key])return;
+  if(['premiums','privateRules'].includes(key))schemas[key]=schemas[key].filter(([name])=>name!=='title');
   const mainRule=key==='privateRules'&&!selectedWorkplaceID;
   if(mainRule)schemas.privateRules=schemas.privateRules.filter(([name])=>name!=='workplaceID');
   if(!mainRule&&['rateRules','premiums','privateRules'].includes(key)&&!state.workplaces?.length){alert('Adiciona primeiro um emprego.');return;}
@@ -85,7 +87,6 @@ export function editConfiguration(state,action,{edit,field,uid}) {
     if(key==='premiums'&&v.rateRuleID&&!(state.rateRules||[]).some(r=>r.id===v.rateRuleID&&r.workplaceID===v.workplaceID)){alert('O turno deve pertencer ao emprego selecionado.');return false;}
     if(key==='premiums'&&v.toHours>0&&v.toHours<v.fromHours){alert('O limite final deve ser maior que o inicial.');return false;}
     if(key==='workplaces'&&v.secondIrs>100){alert('O IRS deve estar entre 0 e 100%.');return false;}
-    if(['premiums','privateRules'].includes(key)&&!v.title?.trim()){alert('Indica um nome para a regra.');return false;}
     if(key==='rateRules')v.irsRatePercent=Number((state.workplaces||[]).find(w=>w.id===v.workplaceID)?.secondIrs??state.settings.secondIrs??0);
     if(key==='workplaces'&&id)state.rateRules=(state.rateRules||[]).map(rule=>rule.workplaceID===id?{...rule,irsRatePercent:Number(v.secondIrs||0)}:rule);
     delete v.action;state[key]=state[key].filter(x=>x.id!==id && !(key==='monthlyIRSRates'&&x.year===v.year&&x.month===v.month));state[key].push({...old,...v,id:id||uid()});

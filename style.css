@@ -106,6 +106,22 @@ a { color: var(--accent); }
 .metrics strong { display: block; font-size: clamp(14px, 4vw, 21px); margin-top: 5px; overflow-wrap: anywhere; }
 .metrics small { font-size: .75rem; }
 .finance-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.finance-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.finance-pill.is-pending { border-color: #ff9f0a; background: color-mix(in srgb, #ff9f0a 10%, var(--card)); }
+.finance-pill-icon { font-size: 1.25rem; line-height: 1; }
+.finance-pill span:last-child { display: grid; gap: 1px; min-width: 0; }
+.finance-pill strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.finance-pill small { font-size: .78rem; }
 .finance-cycle { border-top: 3px solid var(--accent); }
 .expense-history { width: 100%; font-variant-numeric: tabular-nums; }
 .expense-history th, .expense-history td { text-align: right; padding-block: 4px; }
