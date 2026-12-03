@@ -24,6 +24,8 @@ let state=defaults();try{const raw=localStorage.getItem('vencimento-v1') ?? loca
 const tabs=['Horário','Finanças','Recibo','SIADAP','Definições'],icons=['▦','▤','€','☑','⚙'];const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`, card=(title,body)=>`<section><h2>${title}</h2>${body}</section>`, metric=(a,b)=>`<section><small>${a}</small><strong>${b}</strong></section>`, btn=(a,act,cls='')=>`<button class="${cls}" data-act="${esc(act)}">${a}</button>`, monthBar=()=>`<section class="month">${'<button data-act="prev" aria-label="Mês anterior">‹</button>'}<strong aria-live="polite">${month.toLocaleDateString('pt-PT',{month:'long',year:'numeric'})}</strong>${btn('Hoje','today')}${'<button data-act="next" aria-label="Mês seguinte">›</button>'}</section>`;
 function field(name,label,type='text',value='',opts=[]){return {name,label,type,value,opts}}function edit(title,fields,callback){$('dialogTitle').textContent=title;$('fields').innerHTML=fields.map(f=>`<label>${esc(f.label)}${f.type==='select'?`<select name="${f.name}">${f.opts.map(o=>`<option value="${esc(o.value??o)}" ${String(o.value??o)===String(f.value)?'selected':''}>${esc(o.label??o??'—')}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type}" value="${esc(f.value)}" ${f.type==='number'?'step="any"':''}>`}</label>`).join('');$('form').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));const result=callback(data);if(result===false)return;$('modal').close();save(typeof result==='string'?result:undefined)};$('modal').showModal()}
 const selectedDays = new Set();
+tabs.splice(0, tabs.length, 'Horário', 'Recibo', 'SIADAP', 'Finanças', 'Definições');
+icons.splice(0, icons.length, '📅', '🧾', '🎯', '💶', '⚙️');
 let selectingDays = false;
 const iconBtn=(icon,label,act,cls='')=>`<button class="icon-action ${cls}" data-act="${esc(act)}" aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true">${icon}</span><span class="sr-only">${esc(label)}</span></button>`;
 
@@ -210,11 +212,45 @@ function financeAction(action){
 }
 function showCategoryManager(){
   $('dialogTitle').textContent='Categorias';
-  $('fields').innerHTML=`<div class="category-list">${(state.financeCategories||defaultFinanceCategories).map(name=>`<div class="category-item">${esc(name)}</div>`).join('')}</div>`;
+  $('fields').innerHTML=`<div class="category-list">${(state.financeCategories||defaultFinanceCategories).map((name,index)=>`<button type="button" class="category-item" data-act="category-actions:${index}"><span>${esc(name)}</span><span aria-hidden="true">›</span></button>`).join('')}</div>`;
   $('form').onsubmit=e=>e.preventDefault();
+  const actions=$('form').querySelector('.actions');
+  actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
   $('form').querySelector('button[type="submit"]').hidden=true;
-  $('form').querySelector('.actions').insertAdjacentHTML('afterbegin','<button type="button" data-act="finance-category" class="primary">Adicionar</button>');
+  actions.insertAdjacentHTML('afterbegin','<button type="button" data-act="finance-category" class="primary">Adicionar</button>');
   $('modal').showModal();
+}
+function showCategoryActions(index){
+  const categories=state.financeCategories||defaultFinanceCategories,name=categories[index];
+  if(name==null)return;
+  $('dialogTitle').textContent=name;
+  $('fields').innerHTML='<p class="muted">Escolhe uma ação para esta categoria.</p>';
+  $('form').onsubmit=e=>e.preventDefault();
+  const actions=$('form').querySelector('.actions');
+  actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
+  $('form').querySelector('button[type="submit"]').hidden=true;
+  actions.insertAdjacentHTML('afterbegin',`<button type="button" data-act="delete-category:${index}" class="danger">Apagar</button><button type="button" data-act="edit-category:${index}" class="primary">Editar</button>`);
+  $('modal').showModal();
+}
+function editCategory(index){
+  const old=state.financeCategories[index];
+  $('modal').close();
+  edit('Editar categoria',[field('name','Nome da categoria','text',old)],v=>{
+    const name=String(v.name||'').trim();
+    if(!name){alert('Indica um nome.');return false;}
+    if(state.financeCategories.some((category,i)=>i!==index&&category.toLowerCase()===name.toLowerCase())){alert('Essa categoria já existe.');return false;}
+    state.financeCategories[index]=name;
+    state.finance.forEach(item=>{if(item.category===old)item.category=name;});
+    return 'Categoria atualizada';
+  });
+}
+function deleteCategory(index){
+  const categories=state.financeCategories||defaultFinanceCategories,name=categories[index];
+  if(name==='Outros'){alert('A categoria Outros não pode ser apagada.');return;}
+  if(!confirm(`Apagar a categoria ${name}? As despesas passam para Outros.`))return;
+  state.financeCategories=categories.filter((_,i)=>i!==index);
+  state.finance.forEach(item=>{if(item.category===name)item.category='Outros';});
+  $('modal').close();save('Categoria apagada');
 }
 function stats(){let r=rows(mk()),h=totalHours(r);return monthBar()+`<div class="metrics">${metric('Horas',h.toFixed(1))}${metric('Dias registados',r.length)}${metric('Atividades',money(r.reduce((a,[d,e])=>a+n(e.income),0)))}</div>`+card('Distribuição de turnos',state.shifts.map(s=>{let count=r.reduce((a,[d,e])=>a+[e.code,e.second].filter(c=>c===s.code).length,0);return row(esc(s.name),count)+`<div class="bar"><i style="width:${Math.min(100,count/Math.max(1,r.length*2)*100)}%"></i></div>`}).join(''))}
 function points(r){let y=n(r.year),map=y<=2021?{'Excelente':6,'Relevante':4,'Adequado':2,'Inadequado':-2}:y<=2023?{'Excelente':6,'Muito Bom':4,'Bom':3,'Regular':2,'Inadequado':0}:{'Excelente':3,'Muito Bom':2,'Bom':1.5,'Regular':1,'Inadequado':0};return (map[r.classification]||0)*(y<=2023?n(r.years)/2:1)}
@@ -243,7 +279,7 @@ function render() {
   $('tabs').innerHTML = tabs.map((label, index) =>
     `<button data-act="tab:${index}" ${tab===index?'class="active" aria-current="page"':''}><span aria-hidden="true">${icons[index]}</span>${label}</button>`
   ).join('');
-  main.innerHTML = `<h1 tabindex="-1">${title}</h1>`+[schedule,finance,payslip,siadap,settings,stats,insights][tab]();
+  main.innerHTML = `<h1 tabindex="-1">${title}</h1>`+[schedule,payslip,siadap,finance,settings,stats,insights][tab]();
   for (const group of main.querySelectorAll('details.settings-group')) group.open = openSettings.has(group.dataset.group);
   if (changedTab && renderedTab !== undefined) {
     main.querySelector('h1').focus({preventScroll:true});
@@ -376,8 +412,10 @@ function showShiftManager() {
   $('dialogTitle').textContent='Gerir turnos';
   $('fields').innerHTML=`<div class="shift-manager-list">${state.shifts.map(s=>`<button type="button" data-act="edit-shift:${esc(s.code)}"><span><strong>${esc(s.code)}</strong> · ${esc(s.name)}</span><span aria-hidden="true">›</span></button>`).join('')}</div>`;
   $('form').onsubmit=e=>e.preventDefault();
+  const actions=$('form').querySelector('.actions');
+  actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
   $('form').querySelector('button[type="submit"]').hidden=true;
-  $('form').querySelector('.actions').insertAdjacentHTML('afterbegin','<button type="button" data-act="new-shift" class="primary">Adicionar</button>');
+  actions.insertAdjacentHTML('afterbegin','<button type="button" data-act="new-shift" class="primary">Adicionar</button>');
   $('modal').showModal();
 }
 document.addEventListener('click',event=>{
@@ -389,8 +427,12 @@ document.addEventListener('click',event=>{
 },true);
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-act]');
-  if(!button||!['finance-categories','finance-category'].includes(button.dataset.act))return;
+  if(!button||(!['finance-categories','finance-category'].includes(button.dataset.act)&&!button.dataset.act.startsWith('category-actions:')&&!button.dataset.act.startsWith('edit-category:')&&!button.dataset.act.startsWith('delete-category:')))return;
   event.preventDefault();event.stopImmediatePropagation();
-  if(button.dataset.act==='finance-category')$('modal').close();
-  financeAction(button.dataset.act);
+  const action=button.dataset.act;
+  if(action==='finance-category'){$('modal').close();financeAction(action);}
+  else if(action==='finance-categories')financeAction(action);
+  else if(action.startsWith('category-actions:'))showCategoryActions(Number(action.slice(17)));
+  else if(action.startsWith('edit-category:'))editCategory(Number(action.slice(14)));
+  else if(action.startsWith('delete-category:'))deleteCategory(Number(action.slice(16)));
 },true);

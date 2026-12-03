@@ -186,7 +186,8 @@ nav button.active { color: var(--accent); background: transparent; }
 .shift-manager-list button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--text); text-align: start; }
 .shift-manager-list button > span:last-child { color: var(--accent); font-size: 1.4rem; }
 .category-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.category-item { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.category-item { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--text); text-align: start; }
+.category-item span:last-child { color: var(--accent); font-size: 1.4rem; }
 .detail-card .row { padding: 7px 0; }
 .settings-group { padding: 0; margin: 8px 0; }
 .settings-group summary {
