@@ -197,7 +197,7 @@ function financePeriodHeader(period){
     <div class="cycle-dates"><div><small>Início do período</small><strong>${format(period.start)}</strong><small>${period.startDefined?'Data de recebimento definida':'Previsto · dia 23'}</small></div><div><small>Próximo recebimento</small><strong>${format(period.end)}</strong><small>${period.endDefined?'Data definida':'Previsto · dia 23'}</small></div></div>
     ${btn('Alterar próximo recebimento','finance-next')}
     <p class="notice">O rendimento automático deste período corresponde ao recibo do mês anterior. Os movimentos de ${format(period.end)} já pertencem ao período seguinte.</p>
-    <details class="cycle-help"><summary>Como são calculados os totais?</summary><p>Contamos os movimentos desde o recebimento até à véspera do seguinte. Sem data definida, usamos o dia 23. Ao alterar a data de recebimento num recibo, os dois períodos vizinhos ajustam-se.</p><p>As despesas fixas previstas também entram nos totais. Débito direto é parte das despesas, não um desconto adicional. O saldo previsto deduz despesas, poupança e investimentos aos rendimentos registados.</p></details>
+    <details class="cycle-help"><summary>Como são calculados os totais?</summary><p>Contamos os movimentos desde o recebimento até à véspera do seguinte. Sem data definida, usamos o dia 23. Ao alterar a data de recebimento num recibo, os dois períodos vizinhos ajustam-se.</p><p>As despesas fixas previstas também entram nos totais. As compras com cartão de crédito têm um total próprio. O saldo previsto deduz despesas, poupança e investimentos aos rendimentos registados.</p></details>
   </section>`;
 }
 function finance(){
@@ -220,7 +220,7 @@ function finance(){
   const directDebitTotal=sumAmounts(periodExpenses.filter(item => item.directDebit));
   const categories=[...new Set(periodExpenses.map(x=>x.category||'Outros'))];
   const budget=n(state.financeBudgets?.[mk()]);
-  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Rendimentos registados',money(income))}${metric('Despesas do período',money(expenses))}${metric('Inclui débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
+  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Rendimentos registados',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
     card('Rendimento do recibo de '+receiptLabel,row('Líquido estimado',money(estimatedNet))+
       (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
       btn('Editar rendimento','finance-import','primary'))+
@@ -359,9 +359,9 @@ function render() {
   renderedTab = tab;
 }
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions),field('directDebit','Paga por débito direto','checkbox',o.directDebit?'true':''),
+function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions),field('directDebit','Paga por débito direto','checkbox',o.directDebit && !o.creditCard?'true':''),
     field('creditCard','Pago com cartão de crédito','checkbox',o.creditCard?'true':'')]}
-function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.category=v.type==='Despesa'?v.category:'';v.recurrenceWeekday=v.recurrence==='weekly'?v.recurrenceWeekday:null;v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.creditCard=v.type==='Despesa' && v.creditCard==='true';v.directDebit=!v.creditCard && v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})});
+function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.category=v.type==='Despesa'?v.category:'';v.recurrenceWeekday=v.recurrence==='weekly'?v.recurrenceWeekday:null;v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.creditCard=v.type==='Despesa' && v.creditCard==='true';v.directDebit=v.type==='Despesa' && !v.creditCard && v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})});
   if(collection==='finance' && old){
     const remove=document.createElement('button');
     remove.type='button'; remove.className='danger'; remove.textContent='Apagar'; remove.dataset.act='remove-movement';
@@ -518,9 +518,10 @@ function syncFinanceRecurrenceFields(){
 }
 new MutationObserver(syncFinanceRecurrenceFields).observe($('fields'),{childList:true});
 document.addEventListener('change',event=>{
-  if (event.target.checked && ['creditCard','directDebit'].includes(event.target.name)) {
-    const other=event.target.name==='creditCard'?'directDebit':'creditCard';
-    event.target.form.elements.namedItem(other).checked=false;
+  const control=event.target;
+  if(control.checked && ['creditCard','directDebit'].includes(control.name)){
+    const other=control.name==='creditCard'?'directDebit':'creditCard';
+    control.form.elements.namedItem(other).checked=false;
   }
   if(['type','fixed','recurrence','date'].includes(event.target.name))syncFinanceRecurrenceFields();
 });
