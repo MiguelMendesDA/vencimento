@@ -22,7 +22,7 @@ let state=defaults();try{const raw=localStorage.getItem('vencimento-v1') ?? loca
     save.statusTimer = setTimeout(() => { status.textContent = ''; }, 2500);
   }};const mk=()=>dateKey(month).slice(0,7),prev=()=>dateKey(new Date(month.getFullYear(),month.getMonth()-1,1)).slice(0,7), rows=(key)=>Object.entries(state.entries).filter(([d])=>d.startsWith(key)), shift=c=>state.shifts.find(s=>s.code===c), hours=s=>{if(!s||['F','FER','FAL'].includes(s.code))return 0;let a=s.start.split(':').map(Number),b=s.end.split(':').map(Number);return ((b[0]*60+b[1]-a[0]*60-a[1]+1440)%1440)/60}, entryHours=e=>hours(shift(e.code))+hours(shift(e.second)), totalHours=r=>r.reduce((a,[d,e])=>a+entryHours(e),0);
 const tabs=['Horário','Finanças','Recibo','SIADAP','Definições'],icons=['▦','▤','€','☑','⚙'];const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`, card=(title,body)=>`<section><h2>${title}</h2>${body}</section>`, metric=(a,b)=>`<section><small>${a}</small><strong>${b}</strong></section>`, btn=(a,act,cls='')=>`<button class="${cls}" data-act="${esc(act)}">${a}</button>`, monthBar=()=>`<section class="month">${'<button data-act="prev" aria-label="Mês anterior">‹</button>'}<strong aria-live="polite">${month.toLocaleDateString('pt-PT',{month:'long',year:'numeric'})}</strong>${btn('Hoje','today')}${'<button data-act="next" aria-label="Mês seguinte">›</button>'}</section>`;
-function field(name,label,type='text',value='',opts=[]){return {name,label,type,value,opts}}function edit(title,fields,callback){$('dialogTitle').textContent=title;$('fields').innerHTML=fields.map(f=>`<label>${esc(f.label)}${f.type==='select'?`<select name="${f.name}">${f.opts.map(o=>`<option value="${esc(o.value??o)}" ${String(o.value??o)===String(f.value)?'selected':''}>${esc(o.label??o??'—')}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type}" value="${esc(f.value)}" ${f.type==='number'?'step="any"':''}>`}</label>`).join('');$('form').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));const result=callback(data);if(result===false)return;$('modal').close();save(typeof result==='string'?result:undefined)};$('modal').showModal()}
+function field(name,label,type='text',value='',opts=[]){return {name,label,type,value,opts}}function edit(title,fields,callback){$('form').querySelector('.actions').querySelectorAll('[data-act]').forEach(button=>button.remove());$('form').querySelector('[type="submit"]').hidden=false;$('dialogTitle').textContent=title;$('fields').innerHTML=fields.map(f=>`<label>${esc(f.label)}${f.type==='select'?`<select name="${f.name}">${f.opts.map(o=>`<option value="${esc(o.value??o)}" ${String(o.value??o)===String(f.value)?'selected':''}>${esc(o.label??o??'—')}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type}" value="${esc(f.value)}" ${f.type==='number'?'step="any"':''}>`}</label>`).join('');$('form').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));const result=callback(data);if(result===false)return;$('modal').close();save(typeof result==='string'?result:undefined)};$('modal').showModal()}
 const selectedDays = new Set();
 tabs.splice(0, tabs.length, 'Horário', 'Recibo', 'SIADAP', 'Finanças', 'Definições');
 icons.splice(0, icons.length, '📅', '🧾', '🎯', '💶', '⚙️');
@@ -157,6 +157,7 @@ function ensureFixedExpenses(key){
       dates.push(key+'-'+String(day).padStart(2,'0'));
     }
     for(const date of dates){
+      if(state.skippedExpenses?.includes(source.id+'|'+date))continue;
       if(state.finance.some(x=>x.sourceFixedId===source.id&&x.date===date))continue;
       state.finance.push({...source,id:uid(),date,sourceFixedId:source.id,fixed:false,name:source.name});
       changed=true;
@@ -164,11 +165,25 @@ function ensureFixedExpenses(key){
   }
   if(changed)localStorage.setItem('vencimento-v1',JSON.stringify(state));
 }
-function financePeriod(key){
-  const [year,monthNumber]=key.split('-').map(Number),nextDate=new Date(year,monthNumber,1),nextKey=`${nextDate.getFullYear()}-${String(nextDate.getMonth()+1).padStart(2,'0')}`;
-  const currentIncome=state.finance.find(x=>x.sourcePayslip===key),nextIncome=state.finance.find(x=>x.sourcePayslip===nextKey);
-  const fallback=(date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-23`;
-  return {start:currentIncome?.date||fallback(new Date(year,monthNumber-1,1)),end:nextIncome?.date||fallback(nextDate),nextKey,startDefined:!!currentIncome,endDefined:!!nextIncome};
+function shiftMonth(key, offset) {
+  const [year, month] = key.split('-').map(Number);
+  return dateKey(new Date(year, month - 1 + offset, 1)).slice(0, 7);
+}
+function financePeriod(key) {
+  const dates = {...state.receiptDates};
+  for (const item of state.finance) {
+    if (item.sourcePayslip && item.date) dates[item.sourcePayslip] = item.date;
+  }
+  const keys = Object.keys(dates).sort();
+  function boundary(month) {
+    if (dates[month]) return dates[month];
+    const anchor = keys.filter(k => k < month).pop() || keys[0];
+    if (!anchor) return month + '-23';
+    const monthIndex = k => Number(k.slice(0,4))*12 + Number(k.slice(5,7));
+    return shiftMonth(dates[anchor].slice(0,7), monthIndex(month)-monthIndex(anchor)) + '-23';
+  }
+  const nextKey = shiftMonth(key,1);
+  return {start:boundary(key),end:boundary(nextKey),nextKey,startDefined:!!dates[key],endDefined:!!dates[nextKey]};
 }
 function financePeriodHeader(period){
   const format=date=>new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short',year:'numeric'});
@@ -180,34 +195,51 @@ function financePeriodHeader(period){
     <div class="cycle-heading"><h2>Entre recebimentos</h2><span class="cycle-status">${status}</span></div>
     <p class="cycle-range">${format(period.start)} → ${format(lastKey)}</p>
     <div class="cycle-dates"><div><small>Início do período</small><strong>${format(period.start)}</strong><small>${period.startDefined?'Data de recebimento definida':'Previsto · dia 23'}</small></div><div><small>Próximo recebimento</small><strong>${format(period.end)}</strong><small>${period.endDefined?'Data definida':'Previsto · dia 23'}</small></div></div>
+    ${btn('Alterar próximo recebimento','finance-next')}
     <p class="notice">O mês acima identifica o recibo que inicia o período. Os movimentos de ${format(period.end)} já pertencem ao período seguinte.</p>
     <details class="cycle-help"><summary>Como são calculados os totais?</summary><p>Contamos os movimentos desde o recebimento até à véspera do seguinte. Sem data definida, usamos o dia 23. Ao alterar a data de recebimento num recibo, os dois períodos vizinhos ajustam-se.</p><p>As despesas fixas previstas também entram nos totais. Débito direto é parte das despesas, não um desconto adicional. O saldo previsto deduz despesas, poupança e investimentos aos rendimentos registados.</p></details>
   </section>`;
 }
 function finance(){
   const period=financePeriod(mk());
-  ensureFixedExpenses(mk());
-  ensureFixedExpenses(period.nextKey);
+  for (let key=period.start.slice(0,7); key<=period.end.slice(0,7); key=shiftMonth(key,1)) ensureFixedExpenses(key);
   const items=state.finance.filter(x=>x.date>=period.start&&x.date<period.end);
+  const estimatedNet = estimate().net;
+  const manualIncome = items.find(item => item.sourcePayslip === mk());
+  if (!manualIncome) {
+    items.push({name:'Vencimento · '+mk(), type:'Rendimento', date:period.start,
+      category:'Vencimento', amount:estimatedNet, sourcePayslip:mk()});
+  }
   const total=type=>items.filter(x=>x.type===type).reduce((sum,x)=>sum+n(x.amount),0);
   const income=total('Rendimento'),expenses=total('Despesa'),reserved=total('Poupança')+total('Investimento'),directDebitTotal=items.filter(x=>x.type==='Despesa'&&x.directDebit).reduce((sum,x)=>sum+n(x.amount),0);
-  const imported=items.find(x=>x.sourcePayslip===mk());
   const categories=[...new Set(items.filter(x=>x.type==='Despesa').map(x=>x.category||'Outros'))];
   const budget=n(state.financeBudgets?.[mk()]);
-  return financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Rendimentos registados',money(income))}${metric('Despesas do período',money(expenses))}${metric('Inclui débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
-    card('Rendimento do recibo',row('Líquido estimado',money(estimate().net))+
-      '<p class="muted">Define a data em que recebeste ao importar ou atualizar. O valor estimado só entra nos totais depois de importado.</p>'+
-      btn(imported?'Atualizar rendimento do recibo':'Importar rendimento do recibo','finance-import','primary'))+
+  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Rendimentos registados',money(income))}${metric('Despesas do período',money(expenses))}${metric('Inclui débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
+    card('Rendimento do recibo',row('Líquido estimado',money(estimatedNet))+
+      (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
+      btn('Editar rendimento','finance-import','primary'))+
     card('Orçamento do período',row('Limite de despesas',budget?money(budget):'Por definir')+
       (budget?row(expenses>budget?'Acima do orçamento':'Ainda disponível',money(Math.abs(budget-expenses)))+`<div class="bar"><i style="width:${Math.min(100,expenses/budget*100)}%"></i></div>`:'')+
       row('Poupança e investimento',money(reserved))+btn('Definir orçamento','finance-budget'))+
-    card('Movimentos',btn('+ Movimento','finance:new','primary')+btn('Categorias','finance-categories')+
-      (items.length?[...items].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>row(btn(esc(x.name)+' · '+esc(x.type)+'<small class="finance-meta">'+esc(x.date)+(x.category?' · '+esc(x.category):'')+(x.directDebit?' · Débito direto':'')+'</small>','finance:'+x.id),money(x.amount))).join(''):'<p class="muted">Sem movimentos neste mês. Importa o recibo ou adiciona um movimento.</p>'))+
-    card('Despesas por categoria',categories.length?categories.map(category=>row(esc(category),money(items.filter(x=>x.type==='Despesa'&&(x.category||'Outros')===category).reduce((sum,x)=>sum+n(x.amount),0)))).join(''):'<p class="muted">As categorias aparecem quando registares despesas.</p>')+
-    card('Objetivos de poupança',btn('+ Objetivo','goal:new')+(state.goals.length?state.goals.map(x=>row(btn(esc(x.name),'goal:'+x.id),money(x.current)+' / '+money(x.target))+`<div class="bar"><i style="width:${Math.max(0,Math.min(100,n(x.current)/Math.max(1,n(x.target))*100))}%"></i></div>`).join(''):'<p class="muted">Define uma meta para acompanhar a tua poupança.</p>'));
+    card('Movimentos do período',btn('+ Movimento','finance:new','primary')+btn('Categorias','finance-categories')+
+(items.length?[...items].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>row(btn(esc(x.name)+' · '+esc(x.type)+'<small class="finance-meta">'+esc(x.date)+(x.category?' · '+esc(x.category):'')+(x.directDebit?' · Débito direto':'')+'</small>',x.sourcePayslip===mk()?'finance-import':'finance:'+x.id),money(x.amount))).join(''):'<p class="muted">Sem movimentos neste período. Adiciona um movimento.</p>'))+
+    card('Despesas do período por categoria',categories.length?categories.map(category=>row(esc(category),money(items.filter(x=>x.type==='Despesa'&&(x.category||'Outros')===category).reduce((sum,x)=>sum+n(x.amount),0)))).join(''):'<p class="muted">As categorias aparecem quando registares despesas.</p>')+
+    card('Objetivos de poupança',btn('+ Objetivo','goal:new')+(state.goals.length?state.goals.map(x=>row(btn(esc(x.name),'goal:'+x.id),money(x.current)+' / '+money(x.target))+`<div class="bar"><i style="width:${Math.max(0,Math.min(100,n(x.current)/Math.max(1,n(x.target))*100))}%"></i></div>`).join(''):'<p class="muted">Define uma meta para acompanhar a tua poupança.</p>'))+'</div>';
 }
 function financeAction(action){
-  if(action==='finance-categories'){
+  if(action==='finance-next'){
+    const period=financePeriod(mk());
+    edit('Próximo recebimento',[field('date','Data de recebimento','date',period.end)],v=>{
+      if(!v.date || v.date<=period.start){alert('Escolhe uma data posterior ao início do período.');return false;}
+      const following=shiftMonth(period.nextKey,1);
+      const limit=state.finance.find(x=>x.sourcePayslip===following)?.date || state.receiptDates?.[following];
+      if(limit && v.date>=limit){alert('A data deve anteceder o recebimento seguinte já definido.');return false;}
+      const income=state.finance.find(x=>x.sourcePayslip===period.nextKey);
+      if(income) income.date=v.date;
+      (state.receiptDates??={})[period.nextKey]=v.date;
+      return 'Próximo recebimento atualizado';
+    });
+  }else if(action==='finance-categories'){
     showCategoryManager();
   }else if(action==='finance-category'||action==='new-category'){
     edit('Nova categoria',[field('name','Nome da categoria','text','')],v=>{
@@ -218,17 +250,22 @@ function financeAction(action){
       return 'Categoria guardada';
     });
   }else if(action==='finance-import'){
-    const key=mk(),amount=estimate().net,existing=state.finance.find(x=>x.sourcePayslip===key);
-    edit('Importar rendimento do recibo',[field('amount','Líquido apurado (€)','number',amount),field('date','Data de recebimento','date',existing?.date||key+'-23')],v=>{
+    const key=mk(),existing=state.finance.find(x=>x.sourcePayslip===key);
+    edit('Editar rendimento',[field('amount','Valor recebido (€) · deixa vazio para usar o recibo','number',existing?.amount??''),field('date','Data de recebimento','date',financePeriod(key).start)],v=>{
       if(!Number.isFinite(Number(v.amount))||Number(v.amount)<0){alert('Indica um valor válido.');return false;}
-      if(!v.date||!v.date.startsWith(key)){alert('A data tem de pertencer ao mês do recibo.');return false;}
+      if(!v.date){alert('Indica a data de recebimento.');return false;}
+      (state.receiptDates??={})[key]=v.date;
+      if(v.amount===''){
+        state.finance=state.finance.filter(item=>item.sourcePayslip!==key);
+        return 'Rendimento ligado ao recibo';
+      }
       const entry={id:existing?.id||uid(),name:'Vencimento · '+key,date:v.date,type:'Rendimento',category:'Vencimento',amount:Number(v.amount),sourcePayslip:key};
       if(existing)Object.assign(existing,entry);else state.finance.push(entry);
       return 'Rendimento do recibo guardado';
     });
   }else if(action==='finance-budget'){
     const key=mk();
-    edit('Orçamento mensal',[field('amount','Limite de despesas (€)','number',state.financeBudgets?.[key]||0)],v=>{
+    edit('Orçamento do período',[field('amount','Limite de despesas (€)','number',state.financeBudgets?.[key]||0)],v=>{
       if(!Number.isFinite(Number(v.amount))||Number(v.amount)<0){alert('Indica um limite válido.');return false;}
       state.financeBudgets??={};state.financeBudgets[key]=Number(v.amount);
     });
@@ -313,9 +350,16 @@ function render() {
 }
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions),field('directDebit','Paga por débito direto','checkbox',o.directDebit?'true':'')]}
-function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,[...(collection==='finance'?financeFields(old||{}):fields(old||{})),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.directDebit=v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})})}
+function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.directDebit=v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})});
+  if(collection==='finance' && old){
+    const remove=document.createElement('button');
+    remove.type='button'; remove.className='danger'; remove.textContent='Apagar'; remove.dataset.act='remove-movement';
+    remove.onclick=()=>{if(!confirm('Apagar este movimento?'))return; if(old.sourceFixedId)(state.skippedExpenses??=[]).push(old.sourceFixedId+'|'+old.date); state.finance=state.finance.filter(item=>item.id!==id); $('modal').close(); save('Movimento apagado');};
+    $('form').querySelector('[type="submit"]').before(remove);
+  }
+}
 function act(a){if(a==='notification-permission'){enableNotifications();return;}if(a.startsWith('secondjob:')){editSecondJob(a.split(':')[1]);return;}if(a.startsWith('config:')){editConfiguration(state,a,{edit,field,uid});if(a==='config:photo')save();return;}let [cmd,id]=a.split(':');if(cmd==='tab'){tab=n(id);render()}else if(['prev','next','today'].includes(cmd)){month=cmd==='today'?new Date():new Date(month.getFullYear(),month.getMonth()+(cmd==='prev'?-1:1),1);month.setDate(1);render()}else if(cmd==='day'){let e=state.entries[id]||{},opts=['',...state.shifts.map(s=>s.code)];edit(id,[field('code','Turno principal','select',e.code,opts),field('second','Segundo turno','select',e.second,opts),field('income','Atividade extra (€)','number',e.income||0),field('extraShiftSlot','Horas extra','select',e.extraShiftSlot||'',[{value:'',label:'Nenhum'},{value:'primary',label:'Turno principal'},{value:'second',label:'Segundo turno'},{value:'both',label:'Ambos'}]),field('weeklyRest','Descanso semanal','select',e.weeklyRest===true||e.weeklyRest==='Sim'?'Sim':'Não',['Não','Sim'])],v=>{if(!v.code&&!v.second&&!n(v.income))delete state.entries[id];else state.entries[id]=v})}else if(cmd==='shifts'){edit('Gerir turnos',[field('code','Selecionar turno ou criar','select','Novo',['Novo',...state.shifts.map(s=>s.code)])],v=>{setTimeout(()=>act('shift:'+v.code),0)})}else if(cmd==='shift'){let s=shift(id)||{};edit('Turno',[field('code','Código','text',s.code),field('name','Nome','text',s.name),field('start','Início','time',s.start||'08:00'),field('end','Fim','time',s.end||'16:00'),field('color','Cor','color',s.color||'#007aff'),field('action','Ação','select','Guardar',['Guardar',...(s.code?['Apagar']:[])])],v=>{if(!v.code.trim()||!v.name.trim()){alert('Indica código e nome.');return false}if(v.code!==id&&shift(v.code)){alert('Código já existente.');return false}if(s.code&&['F','FER','FAL'].includes(s.code)&&(v.action==='Apagar'||v.code!==s.code)){alert('Código reservado.');return false}if(s.code&&Object.values(state.entries).some(e=>e.code===id||e.second===id)&&(v.action==='Apagar'||v.code!==id)){alert('Turno em utilização.');return false}state.shifts=state.shifts.filter(x=>x.code!==id);if(v.action!=='Apagar'){delete v.action;state.shifts.push(v)}})}else if(cmd==='finance')record('finance',id,'Movimento',o=>[field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','text',o.category),field('amount','Valor (€)','number',o.amount||0)]);else if(cmd==='goal')record('goals',id,'Objetivo',o=>[field('name','Nome','text',o.name),field('target','Meta (€)','number',o.target||0),field('current','Valor atual (€)','number',o.current||0)]);else if(cmd==='review')record('reviews',id,'Avaliação SIADAP',o=>[field('year','Primeiro ano do ciclo','number',o.year||new Date().getFullYear()),field('years','Anos válidos no biénio','select',o.years||'2',['1','2']),field('classification','Menção homologada','select',o.classification||'Bom',['Excelente','Muito Bom','Bom','Regular','Inadequado','Relevante','Adequado']),field('score','Nota quantitativa','number',o.score||0),field('objectives','Objetivos (texto)','text',o.objectives)]);else if(cmd==='usage')record('usage',id,'Progressão',o=>[field('year','Ano','number',o.year||new Date().getFullYear()),field('points','Pontos utilizados','number',o.points||8)]);else if(cmd==='profile'){let s=state.settings;edit('Perfil e remuneração',[field('name','Nome','text',s.name),field('profession','Profissão','select',s.profession,['Enfermagem','Medicina','Técnico Auxiliar de Saúde','Técnico Superior de Diagnóstico e Terapêutica','Assistente Operacional','Assistente Técnico','Outro']),...Object.entries({base:'Remuneração base (€)',meal:'Alimentação por dia (€)',irs:'IRS principal (%)',extraIrs:'IRS suplementar (%)',secondIrs:'IRS acumulação (%)',ss:'Segurança Social (%)',other:'Outros descontos fixos (€)',vacMonth:'Mês subsídio férias (1–12)',christmasMonth:'Mês subsídio Natal (1–12)'}).map(([k,l])=>field(k,l,'number',s[k]||0)),field('vac','Subsídio férias','select',s.vac,['não','duodécimos','integral']),field('christmas','Subsídio Natal','select',s.christmas,['não','duodécimos','integral'])],v=>{Object.assign(state.settings,v)})}else if(cmd==='adjust'){let o=state.adjustments[mk()]||{};edit('Valores manuais',[field('sup','Suplementos (€)','number',o.sup||0),field('ot','Horas extra (€)','number',o.ot||0),field('second','Acumulação (€)','number',o.second||0)],v=>{state.adjustments[mk()]=v})}else if(cmd==='holidays'){edit('Feriados municipais',[field('date','Dia (MM-DD)','text',''),field('action','Ação','select','Adicionar',['Adicionar','Remover'])],v=>{if(!/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(v.date)){alert('Formato MM-DD.');return false}state.holidays=state.holidays.filter(x=>x.date!==v.date);if(v.action==='Adicionar')state.holidays.push({date:v.date})})}else if(cmd==='backup')download('vencimento-'+today+'.json',JSON.stringify(state,null,2),'application/json');else if(cmd==='restore'){let input=document.createElement('input');input.type='file';input.accept='.json';input.onchange=async()=>{try{let v=JSON.parse(await input.files[0].text());if(v.version!==1||!['shifts','finance','goals','reviews','usage','holidays'].every(k=>Array.isArray(v[k]))||!v.entries||!v.settings||!v.adjustments)throw Error();if(confirm('Substituir todos os dados locais?')){state=v;save()}}catch{alert('Cópia inválida.')}};input.click()}else if(cmd==='reset'){if(confirm('Apagar definitivamente todos os dados locais?')){state=defaults();save()}}else if(cmd==='ics'){exportSchedule();return;let clean=s=>String(s).replace(/[\r\n]/g,' ').replace(/[,;\\]/g,'\\$&');download('vencimento-'+mk()+'.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Vencimento PWA//PT',...rows(mk()).flatMap(([d,e])=>[e.code,e.second].filter(Boolean).map((c,i)=>['BEGIN:VEVENT','UID:'+d+'-'+i+'@vencimento.local','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART;VALUE=DATE:'+d.replace(/-/g,''),'SUMMARY:'+clean(shift(c)?.name||c),'END:VEVENT'].join('\r\n'))),'END:VCALENDAR'].join('\r\n'),'text/calendar')}}
-document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;if(['finance-import','finance-budget'].includes(b.dataset.act))financeAction(b.dataset.act);else if(b.dataset.act.startsWith('select-'))handleDaySelection(b.dataset.act,b);else act(b.dataset.act)});$('ai').onclick=()=>{tab=6;render()};$('cancel').onclick=()=>$('modal').close();render();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.error);
+document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;if(['finance-import','finance-budget','finance-next'].includes(b.dataset.act))financeAction(b.dataset.act);else if(b.dataset.act.startsWith('select-'))handleDaySelection(b.dataset.act,b);else act(b.dataset.act)});$('ai').onclick=()=>{tab=6;render()};$('cancel').onclick=()=>$('modal').close();render();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.error);
 
 document.addEventListener('submit',e=>{if(e.target.matches('[data-settings-form]')){e.preventDefault();saveSettings(state,e.target);save();checkNotifications();}});
 document.addEventListener('change',async e=>{if(e.target.id!=='profile-photo')return;const file=e.target.files[0];if(!file)return;if(!file.type.startsWith('image/')||file.size>2*1024*1024){alert('Escolhe uma imagem até 2 MB.');return;}const reader=new FileReader();reader.onload=()=>{state.settings.photo=reader.result;save();};reader.readAsDataURL(file);});
