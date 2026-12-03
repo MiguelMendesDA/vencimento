@@ -71,7 +71,7 @@ function applySelectedShift() {
   edit(`Aplicar turno a ${count} ${count === 1 ? 'dia' : 'dias'}`, [
     field('code', 'Turno', 'select', '', [{value:'', label:'Seleciona um turno'}, ...shiftOptions]),
     field('slot', 'Aplicar como', 'select', 'code', [
-      {value:'code', label:'Turno principal'},
+      {value:'code', label:'Primeiro turno'},
       {value:'second', label:'Segundo turno'}
     ]),
     field('existing', 'Se esse turno já estiver preenchido', 'select', 'keep', [
@@ -114,6 +114,7 @@ function calendar(){
     const key = dateKey(date);
     const entry = state.entries[key] || {};
     const codes = [entry.code, entry.second].filter(Boolean);
+    const extraCodes = new Set(entry.extraShiftSlot === 'both' ? codes : entry.extraShiftSlot === 'primary' ? [entry.code] : entry.extraShiftSlot === 'second' ? [entry.second] : []);
     const holiday = holidaysInYear.has(key);
     const isToday = key === today;
     const weekend = [0, 6].includes(date.getDay());
@@ -121,8 +122,9 @@ function calendar(){
     const label = [date.toLocaleDateString('pt-PT', {dateStyle:'full'}), holiday ? 'Feriado' : '', ...names].filter(Boolean).join(' · ');
     const chips = codes.map(code => {
       const color = shift(code)?.color;
-      const accent = /^#[0-9a-f]{6}$/i.test(color) ? color : '#777777';
-      return `<span class="chip" style="--shift-color:${accent}">${esc(code)}</span>`;
+      const isExtra = extraCodes.has(code);
+      const accent = isExtra ? '#ff9f0a' : /^#[0-9a-f]{6}$/i.test(color) ? color : '#777777';
+      return `<span class="chip${isExtra ? ' extra-chip' : ''}" style="--shift-color:${accent}"${isExtra ? ' title="Turno extra"' : ''}>${esc(code)}</span>`;
     }).join('');
     cells += `<button class="day${isToday?' today':''}${weekend?' weekend':''}" data-act="${selectingDays ? 'select-day' : 'day'}:${key}" aria-label="${esc(label)}" ${selectingDays ? `aria-pressed="${selectedDays.has(key)}"` : ''} ${isToday?'aria-current="date"':''}><span class="day-number">${day}${holiday?'<i class="holiday-dot"></i>':''}</span>${chips}</button>`;
   }
@@ -185,7 +187,7 @@ function finance(){
 function financeAction(action){
   if(action==='finance-categories'){
     showCategoryManager();
-  }else if(action==='finance-category'){
+  }else if(action==='finance-category'||action==='new-category'){
     edit('Nova categoria',[field('name','Nome da categoria','text','')],v=>{
       const name=String(v.name||'').trim();
       if(!name){alert('Indica um nome.');return false;}
@@ -217,7 +219,7 @@ function showCategoryManager(){
   const actions=$('form').querySelector('.actions');
   actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
   $('form').querySelector('button[type="submit"]').hidden=true;
-  actions.insertAdjacentHTML('afterbegin','<button type="button" data-act="finance-category" class="primary">Adicionar</button>');
+  actions.insertAdjacentHTML('afterbegin','<button type="button" data-act="new-category" class="primary">Adicionar</button>');
   $('modal').showModal();
 }
 function showCategoryActions(index){
@@ -385,7 +387,7 @@ document.addEventListener('touchend', () => {
 
 function dayEditorFields(id) {
   const e=state.entries[id]||{},opts=['',...state.shifts.map(s=>s.code)];
-  return [field('code','Turno principal','select',e.code,opts),field('second','Segundo turno','select',e.second,opts),field('income','Atividade extra (€)','number',e.income||0),field('extraShiftSlot','Horas extra','select',e.extraShiftSlot||'',[{value:'',label:'Nenhum'},{value:'primary',label:'Turno principal'},{value:'second',label:'Segundo turno'},{value:'both',label:'Ambos'}]),field('weeklyRest','Descanso semanal','select',e.weeklyRest===true||e.weeklyRest==='Sim'?'Sim':'Não',['Não','Sim'])];
+  return [field('code','Primeiro turno','select',e.code,opts),field('second','Segundo turno','select',e.second,opts),field('income','Atividade extra (€)','number',e.income||0),field('extraShiftSlot','Horas extra','select',e.extraShiftSlot||'',[{value:'',label:'Nenhum'},{value:'primary',label:'Primeiro turno'},{value:'second',label:'Segundo turno'},{value:'both',label:'Ambos'}]),field('weeklyRest','Descanso semanal','select',e.weeklyRest===true||e.weeklyRest==='Sim'?'Sim':'Não',['Não','Sim'])];
 }
 function openDayEditor(id) {
   edit(id,dayEditorFields(id),v=>{if(!v.code&&!v.second&&!n(v.income))delete state.entries[id];else state.entries[id]=v});
@@ -394,16 +396,19 @@ function openDayEditor(id) {
 function showDay(id) {
   const e=state.entries[id]||{},date=new Date(id+'T00:00:00').toLocaleDateString('pt-PT',{dateStyle:'full'}),codes=[e.code,e.second].filter(Boolean).map(code=>shift(code)?.name||code);
   $('dialogTitle').textContent=date;
-  $('fields').innerHTML=`<div class="day-preview">${row('Turno',codes.length?codes.join(' + '):'Sem turno')}${e.extraShiftSlot?row('Horas extra',e.extraShiftSlot==='both'?'Ambos os turnos':e.extraShiftSlot==='primary'?'Turno principal':'Segundo turno'):''}${n(e.income)?row('Atividade extra',money(e.income)):''}</div><div class="actions"><button type="button" data-act="edit-day:${id}" class="primary">Editar</button><button type="button" data-act="delete-day:${id}" class="danger">Apagar</button></div>`;
+  $('fields').innerHTML=`<div class="day-preview">${row('Turno',codes.length?codes.join(' + '):'Sem turno')}${e.extraShiftSlot?row('Horas extra',e.extraShiftSlot==='both'?'Ambos os turnos':e.extraShiftSlot==='primary'?'Primeiro turno':'Segundo turno'):''}${n(e.income)?row('Atividade extra',money(e.income)):''}</div>`;
   $('form').onsubmit=e=>e.preventDefault();
+  const actions=$('form').querySelector('.actions');
+  actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
   $('form').querySelector('button[type="submit"]').hidden=true;
+  actions.insertAdjacentHTML('afterbegin',`<button type="button" data-act="delete-day:${id}" class="danger">Apagar</button><button type="button" data-act="edit-day:${id}" class="primary">Editar</button>`);
   $('modal').showModal();
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-act]');
   if(!button)return;
   const action=button.dataset.act;
-  if(action.startsWith('day:')&&state.entries[action.slice(4)]){event.preventDefault();event.stopImmediatePropagation();showDay(action.slice(4));}
+  if(action.startsWith('day:')){event.preventDefault();event.stopImmediatePropagation();const id=action.slice(4);if(state.entries[id])showDay(id);else openDayEditor(id);}
   else if(action.startsWith('edit-day:')){event.preventDefault();event.stopImmediatePropagation();$('modal').close();openDayEditor(action.slice(9));}
   else if(action.startsWith('delete-day:')){event.preventDefault();event.stopImmediatePropagation();const id=action.slice(11);if(confirm('Apagar o turno deste dia?')){delete state.entries[id];$('modal').close();save('Turno apagado');}}
 },true);
@@ -415,22 +420,22 @@ function showShiftManager() {
   const actions=$('form').querySelector('.actions');
   actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
   $('form').querySelector('button[type="submit"]').hidden=true;
-  actions.insertAdjacentHTML('afterbegin','<button type="button" data-act="new-shift" class="primary">Adicionar</button>');
+  actions.insertAdjacentHTML('afterbegin','<button type="button" data-act="create-shift" class="primary">Adicionar</button>');
   $('modal').showModal();
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-act]');
   if(!button)return;
   if(button.dataset.act==='shifts'){event.preventDefault();event.stopImmediatePropagation();showShiftManager();}
-  else if(button.dataset.act==='new-shift'){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:');}
+  else if(button.dataset.act==='create-shift'){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:');}
   else if(button.dataset.act.startsWith('edit-shift:')){event.preventDefault();event.stopImmediatePropagation();$('modal').close();act('shift:'+button.dataset.act.slice(11));}
 },true);
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-act]');
-  if(!button||(!['finance-categories','finance-category'].includes(button.dataset.act)&&!button.dataset.act.startsWith('category-actions:')&&!button.dataset.act.startsWith('edit-category:')&&!button.dataset.act.startsWith('delete-category:')))return;
+  if(!button||(!['finance-categories','finance-category','new-category'].includes(button.dataset.act)&&!button.dataset.act.startsWith('category-actions:')&&!button.dataset.act.startsWith('edit-category:')&&!button.dataset.act.startsWith('delete-category:')))return;
   event.preventDefault();event.stopImmediatePropagation();
   const action=button.dataset.act;
-  if(action==='finance-category'){$('modal').close();financeAction(action);}
+  if(action==='finance-category'||action==='new-category'){$('modal').close();financeAction(action);}
   else if(action==='finance-categories')financeAction(action);
   else if(action.startsWith('category-actions:'))showCategoryActions(Number(action.slice(17)));
   else if(action.startsWith('edit-category:'))editCategory(Number(action.slice(14)));
