@@ -273,9 +273,10 @@ function financialSummary(periodKey, ledger){
   const fixedExpenses = periodExpenses.filter(item => item.fixed || item.sourceFixedId);
   const activePeriod = today >= period.start && today < period.end;
   const unpaidFixedExpenses = activePeriod ? fixedExpenses.filter(item => item.date >= today) : [];
+  const unpaidDirectDebitExpenses = activePeriod ? periodExpenses.filter(item => item.directDebit && item.date >= today) : [];
   const income=total('Rendimento'), expenses=sumAmounts(periodExpenses), reserved=total('Poupança')+total('Investimento');
   const directDebitTotal=sumAmounts(periodExpenses.filter(item => item.directDebit));
-  return {periodKey,period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,periodExpenses,cardExpenses,fixedExpenses,unpaidFixedExpenses,unpaidFixedTotal:sumAmounts(unpaidFixedExpenses),sumAmounts,income,expenses,reserved,directDebitTotal,balance:income-expenses-reserved};
+  return {periodKey,period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,periodExpenses,cardExpenses,fixedExpenses,unpaidFixedExpenses,unpaidFixedTotal:sumAmounts(unpaidFixedExpenses),unpaidDirectDebitExpenses,unpaidDirectDebitTotal:sumAmounts(unpaidDirectDebitExpenses),sumAmounts,income,expenses,reserved,directDebitTotal,balance:income-expenses-reserved};
 }
 function expenseStatistics(current){
   const ledger=[...state.finance];
@@ -317,10 +318,10 @@ function expenseStatistics(current){
 }
 function finance(){
   const current=financialSummary(mk(),state.finance);
-  const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,unpaidFixedExpenses,unpaidFixedTotal}=current;
+  const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,unpaidDirectDebitExpenses,unpaidDirectDebitTotal}=current;
   const budget=n(state.financeBudgets?.[mk()]);
-  const unpaidLabel=unpaidFixedExpenses.length===1?'despesa fixa por pagar':'despesas fixas por pagar';
-  const fixedPill=`<div class="finance-pill ${unpaidFixedExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidFixedExpenses.length?'🧾':'✅'}</span><span><strong>${money(unpaidFixedTotal)}</strong><small>${unpaidFixedExpenses.length?`${unpaidFixedExpenses.length} ${unpaidLabel}`:'Despesas fixas pagas'}</small></span></div>`;
+  const unpaidLabel='Débitos diretos por pagar';
+  const fixedPill=`<div class="finance-pill ${unpaidDirectDebitExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidDirectDebitExpenses.length?'🏦':'✅'}</span><span><strong>${money(unpaidDirectDebitTotal)}</strong><small>${unpaidDirectDebitExpenses.length?`${unpaidDirectDebitExpenses.length} ${unpaidLabel}`:'Débitos diretos pagos'}</small></span></div>`;
   return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>${fixedPill}`+
     card('Rendimentos do agregado',row('Rendimento do recibo de '+receiptLabel,money(estimatedNet))+
       (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
