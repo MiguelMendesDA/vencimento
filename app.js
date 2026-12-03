@@ -329,17 +329,18 @@ function financeExpenseCalendar(current){
   let days='';
   for(const date=new Date(start);date<end;date.setDate(date.getDate()+1)){
     const key=dateKey(date),amount=totals.get(key)||0,monthLabel=date.getDate()===1||key===current.period.start?date.toLocaleDateString('pt-PT',{month:'short'}):'';
-    days+=`<div class="finance-day ${amount?'has-expense':''} ${key===today?'is-today':''}" aria-label="${date.toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}: ${money(amount)}"><span>${monthLabel?`${date.getDate()} ${monthLabel}`:date.getDate()}</span>${amount?`<strong>${money(amount)}</strong>`:'<small>—</small>'}</div>`;
+    days+=`<button type="button" class="finance-day ${amount?'has-expense':''} ${key===today?'is-today':''}" data-finance-day="${key}" aria-expanded="false" aria-label="${date.toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}: ${money(amount)}"><span>${monthLabel?`${date.getDate()} ${monthLabel}`:date.getDate()}</span>${amount?`<strong>${money(amount)}</strong>`:'<small>—</small>'}</button>`;
   }
-  return card('Despesas por dia',`<p class="muted">Total de cada dia do período financeiro. Compras com cartão aparecem na secção própria.</p><div class="finance-expense-calendar" aria-label="Despesas por dia de ${current.period.start} a ${dateKey(last)}">${cells}${days}</div>`);
+  return card('Despesas por dia',`<p class="muted">Total de cada dia do período financeiro. Toca num dia para ver as despesas. Compras com cartão aparecem na secção própria.</p><div class="finance-expense-calendar" aria-label="Despesas por dia de ${current.period.start} a ${dateKey(last)}">${cells}${days}</div><div id="finance-day-details" class="finance-day-details" hidden></div>`);
 }
 function finance(){
   const current=financialSummary(mk(),state.finance);
-  const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,unpaidDirectDebitExpenses,unpaidDirectDebitTotal}=current;
+  const {period,items,receiptLabel,estimatedNet,manualIncome,partnerIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,unpaidFixedExpenses,unpaidFixedTotal,unpaidDirectDebitExpenses,unpaidDirectDebitTotal}=current;
   const budget=n(state.financeBudgets?.[mk()]);
   const unpaidLabel='Débitos diretos por pagar';
-  const fixedPill=`<div class="finance-pill ${unpaidDirectDebitExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidDirectDebitExpenses.length?'🏦':'✅'}</span><span><strong>${money(unpaidDirectDebitTotal)}</strong><small>${unpaidDirectDebitExpenses.length?`${unpaidDirectDebitExpenses.length} ${unpaidLabel}`:'Débitos diretos pagos'}</small></span></div>`;
-  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>${fixedPill}`+financeExpenseCalendar(current)+
+  const directDebitPill=`<div class="finance-pill ${unpaidDirectDebitExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidDirectDebitExpenses.length?'🏦':'✅'}</span><span><strong>${money(unpaidDirectDebitTotal)}</strong><small>${unpaidDirectDebitExpenses.length?`${unpaidDirectDebitExpenses.length} ${unpaidLabel}`:'Débitos diretos pagos'}</small></span></div>`;
+  const fixedPill=`<div class="finance-pill ${unpaidFixedExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidFixedExpenses.length?'🧾':'✅'}</span><span><strong>${money(unpaidFixedTotal)}</strong><small>${unpaidFixedExpenses.length?'Despesas fixas a pagar':'Despesas fixas pagas'}</small></span></div>`;
+  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div><div class="finance-pills">${directDebitPill}${fixedPill}</div>`+financeExpenseCalendar(current)+
     card('Rendimentos do agregado',row('Rendimento do recibo de '+receiptLabel,money(estimatedNet))+
       (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
       btn('Editar rendimento','finance-import','primary')+
@@ -746,6 +747,18 @@ document.addEventListener('click',event=>{const button=event.target.closest('[da
 $('qr-cancel').addEventListener('click',stopInvoiceQr);
 $('qr-capture').addEventListener('click',()=>{$('qr-file').value='';$('qr-file').click();});
 $('qr-file').addEventListener('change',event=>scanInvoicePhoto(event.target.files?.[0]));
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-finance-day]');
+  if(!button)return;
+  const details=$('finance-day-details'),date=button.dataset.financeDay;
+  if(!details)return;
+  const current=financialSummary(mk(),state.finance),items=current.items.filter(item=>item.type==='Despesa'&&item.date===date).sort((a,b)=>a.name.localeCompare(b.name));
+  document.querySelectorAll('[data-finance-day]').forEach(day=>{day.setAttribute('aria-expanded',String(day===button));});
+  if(details.dataset.date===date&&!details.hidden){details.hidden=true;details.dataset.date='';return;}
+  details.dataset.date=date;
+  details.hidden=false;
+  details.innerHTML=`<h3>Despesas de ${new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}</h3>${items.length?items.map(item=>`<div class="finance-day-detail ${item.directDebit?'is-direct-debit':''}"><span>${esc(item.name||'Despesa')}<small>${esc(item.category||'Outros')}${item.directDebit?' · Débito direto':''}${item.creditCard?' · Cartão de crédito':''}</small></span><strong>${money(item.amount)}</strong></div>`).join(''):'<p class="muted">Sem despesas neste dia.</p>'}`;
+});
 function syncFinanceRecurrenceFields(){
   const directDebit=$('fields')?.querySelector('[name="directDebit"]');
   for (const checkbox of $('fields').querySelectorAll('input[type="checkbox"][name="directDebit"],input[type="checkbox"][name="creditCard"]')) {
