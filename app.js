@@ -142,9 +142,9 @@ function estimate(receiptMonth=month){const s=state.settings,a=state.adjustments
 function detailRow(label,hoursValue,amount){return row(label,`${Number(hoursValue||0).toFixed(2)} h · ${money(amount)}`)}
 function detailCard(title,total,body){return `<details class="detail-card"><summary><span>${title}</span><strong>${money(total)}</strong></summary><div class="detail-body">${body}</div></details>`}
 function payslip(){const p=estimate(),supplements=p.supplementBreakdown||{},overtime=p.overtimeBreakdown||{},supplementHours=p.supplementHours||{},overtimeHours=p.overtimeHours||{};const supplementDetails=detailRow('Noturno dias úteis',supplementHours.weekdayNight,supplements.weekdayNight)+detailRow('Diurno aos sábados >13h, domingos e feriados',supplementHours.specialDay,supplements.specialDay)+detailRow('Noturno aos sábados >20h, domingos e feriados',supplementHours.specialNight,supplements.specialNight);const overtimeDetails=detailRow('Diurno em dias úteis',overtimeHours.regularDay,overtime.regularDay)+detailRow('Noturno em dias úteis',overtimeHours.weekdayNight,overtime.weekdayNight)+detailRow('Diurno aos sábados >13h, domingos, feriados e dias de descanso semanal',overtimeHours.specialDay,overtime.specialDay)+detailRow('Noturno aos sábados >20h, domingos, feriados e dias de descanso semanal',overtimeHours.specialNight,overtime.specialNight);return monthBar()+`<section class="pay-summary"><h2>Líquido estimado</h2><strong>${money(p.net)}</strong><dl><div><dt>Bruto</dt><dd>${money(p.gross)}</dd></div><div><dt>Descontos</dt><dd>${money(p.irs+p.ss+p.other)}</dd></div></dl></section>`+card('Abonos',row('Remuneração base',money(p.base))+row('Subsídio de alimentação ('+p.eligible+' dias)',money(p.meal))+row('Subsídio de férias',money(p.vac))+row('Subsídio de Natal',money(p.christmas))+detailCard('Suplementos',p.sup,supplementDetails)+detailCard('Total horas extra',p.ot,overtimeDetails)+row('Atividades extra',money(p.extra))+row('Acumulação',money(p.second))+row('Bruto',money(p.gross))+btn('Ajustes manuais','adjust'))+card('Descontos',row('IRS',money(p.irs))+row('Segurança Social',money(p.ss))+row('Outros descontos',money(p.other)))+`<p class="notice">Mês em análise: ${prev()}. Configura as taxas em Definições.</p>`}
-function ensureFixedExpenses(key){
+function ensureFixedExpenses(key, ledger=state.finance){
   const [year,monthNumber]=key.split('-').map(Number);
-  const sources=state.finance.filter(x=>x.type==='Despesa'&&x.fixed&&!x.sourceFixedId&&x.date<key+'-01');
+  const sources=ledger.filter(x=>x.type==='Despesa'&&x.fixed&&!x.sourceFixedId&&x.date<key+'-01');
   let changed=false;
   for(const source of sources){
     const dates=[];
@@ -158,12 +158,12 @@ function ensureFixedExpenses(key){
     }
     for(const date of dates){
       if(state.skippedExpenses?.includes(source.id+'|'+date))continue;
-      if(state.finance.some(x=>x.sourceFixedId===source.id&&x.date===date))continue;
-      state.finance.push({...source,id:uid(),date,sourceFixedId:source.id,fixed:false,name:source.name});
+      if(ledger.some(x=>x.sourceFixedId===source.id&&x.date===date))continue;
+      ledger.push({...source,id:uid(),date,sourceFixedId:source.id,fixed:false,name:source.name});
       changed=true;
     }
   }
-  if(changed)localStorage.setItem('vencimento-v1',JSON.stringify(state));
+  if(changed && ledger===state.finance)localStorage.setItem('vencimento-v1',JSON.stringify(state));
 }
 function shiftMonth(key, offset) {
   const [year, month] = key.split('-').map(Number);
@@ -200,17 +200,17 @@ function financePeriodHeader(period){
     <details class="cycle-help"><summary>Como são calculados os totais?</summary><p>Contamos os movimentos desde o recebimento até à véspera do seguinte. Sem data definida, usamos o dia 23. Ao alterar a data de recebimento num recibo, os dois períodos vizinhos ajustam-se.</p><p>As despesas fixas previstas também entram nos totais. As compras com cartão de crédito têm um total próprio. O saldo previsto deduz despesas, poupança e investimentos aos rendimentos registados.</p></details>
   </section>`;
 }
-function finance(){
-  const period=financePeriod(mk());
-  for (let key=period.start.slice(0,7); key<=period.end.slice(0,7); key=shiftMonth(key,1)) ensureFixedExpenses(key);
-  const items=state.finance.filter(x=>x.date>=period.start&&x.date<period.end);
-  const receiptMonth = new Date(month.getFullYear(), month.getMonth()-1, 1);
+function financialSummary(periodKey, ledger){
+  const period=financePeriod(periodKey);
+  for (let key=period.start.slice(0,7); key<=period.end.slice(0,7); key=shiftMonth(key,1)) ensureFixedExpenses(key,ledger);
+  const items=ledger.filter(x=>x.date>=period.start&&x.date<period.end);
+  const receiptMonth = new Date(shiftMonth(periodKey,-1)+'-01T00:00:00');
   const receiptLabel = receiptMonth.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
   const estimatedNet = estimate(receiptMonth).net;
-  const manualIncome = items.find(item => item.sourcePayslip === mk());
+  const manualIncome = items.find(item => item.sourcePayslip === periodKey);
   if (!manualIncome) {
     items.push({name:'Vencimento · '+receiptLabel, type:'Rendimento', date:period.start,
-      category:'Vencimento', amount:estimatedNet, sourcePayslip:mk()});
+      category:'Vencimento', amount:estimatedNet, sourcePayslip:periodKey});
   }
   const total=type=>items.filter(x=>x.type===type).reduce((sum,x)=>sum+n(x.amount),0);
   const periodExpenses = items.filter(item => item.type === 'Despesa' && !item.creditCard);
@@ -218,7 +218,41 @@ function finance(){
   const sumAmounts = entries => entries.reduce((sum,item) => sum+n(item.amount),0);
   const income=total('Rendimento'), expenses=sumAmounts(periodExpenses), reserved=total('Poupança')+total('Investimento');
   const directDebitTotal=sumAmounts(periodExpenses.filter(item => item.directDebit));
-  const categories=[...new Set(periodExpenses.map(x=>x.category||'Outros'))];
+  return {periodKey,period,items,receiptLabel,estimatedNet,manualIncome,periodExpenses,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal,balance:income-expenses-reserved};
+}
+function expenseStatistics(current){
+  const ledger=[...state.finance];
+  const months=Array.from({length:6},(_,i)=>i===5?current:financialSummary(shiftMonth(current.periodKey,i-5),ledger));
+  const formatMonth=(key,year)=>new Date(key+'-01T00:00:00').toLocaleDateString('pt-PT',{month:'short',year});
+  const values=months.flatMap(m=>[m.expenses,m.balance]);
+  const min=Math.min(0,...values),max=Math.max(0,...values);
+  const y=value=>115-(value-min)/(max-min||1)*100;
+  const x=index=>30+index*54;
+  function line(key,color,dash){
+    const points=months.map((m,i)=>x(i)+','+y(m[key])).join(' ');
+    return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="3" stroke-dasharray="${dash}"/>`+
+      months.map((m,i)=>`<circle cx="${x(i)}" cy="${y(m[key])}" r="3" fill="${color}"/>`).join('');
+  }
+  const totals=new Map();
+  for(const item of current.periodExpenses){
+    const category=item.category||'Outros';
+    totals.set(category,(totals.get(category)||0)+n(item.amount));
+  }
+  const breakdown=[...totals].sort((a,b)=>b[1]-a[1]).map(([category,value])=>
+    row(esc(category),money(value))+`<div class="bar"><i style="width:${current.expenses?Math.max(0,Math.min(100,100*value/current.expenses)):0}%"></i></div>`).join('');
+  return card('Estatísticas de despesas',`<h3>Últimos seis períodos</h3>
+    <p class="muted">Despesas do período (linha contínua) e saldo previsto (tracejada). As compras com cartão são contabilizadas à parte.</p>
+    <svg viewBox="0 0 330 144" width="100%" role="img" aria-label="Evolução mensal das despesas e do saldo previsto. Valores disponíveis na tabela abaixo.">
+    <path d="M20 ${y(0)} H310" stroke="currentColor" opacity=".3"/>
+    ${line('expenses','#dc7332','none')}${line('balance','var(--accent)','6 3')}
+    ${months.map((m,i)=>`<text x="${x(i)}" y="139" text-anchor="middle" fill="currentColor" font-size="12">${formatMonth(m.periodKey)}</text>`).join('')}</svg>
+    <details class="cycle-help"><summary>Valores por mês</summary><table class="expense-history"><thead><tr><th>Período</th><th>Despesas</th><th>Saldo previsto</th></tr></thead><tbody>
+    ${months.map(m=>`<tr><th scope="row">${formatMonth(m.periodKey,'numeric')}</th><td>${money(m.expenses)}</td><td>${money(m.balance)}</td></tr>`).join('')}</tbody></table></details>
+    <h3>Categorias · ${formatMonth(current.periodKey,'numeric')}</h3>${breakdown||'<p class="muted">Sem despesas neste período.</p>'}`);
+}
+function finance(){
+  const current=financialSummary(mk(),state.finance);
+  const {period,items,receiptLabel,estimatedNet,manualIncome,cardExpenses,sumAmounts,income,expenses,reserved,directDebitTotal}=current;
   const budget=n(state.financeBudgets?.[mk()]);
   return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Rendimentos registados',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
     card('Rendimento do recibo de '+receiptLabel,row('Líquido estimado',money(estimatedNet))+
@@ -233,7 +267,7 @@ function finance(){
       cardExpenses.sort((a,b)=>b.date.localeCompare(a.date)).map(item=>row(
         btn(esc(item.name)+'<small class="finance-meta">'+esc(item.date)+' · '+esc(item.category||'Outros')+'</small>','finance:'+item.id),
         money(item.amount))).join(''))+
-    card('Despesas do período por categoria',categories.length?categories.map(category=>row(esc(category),money(periodExpenses.filter(x=>(x.category||'Outros')===category).reduce((sum,x)=>sum+n(x.amount),0)))).join(''):'<p class="muted">As categorias aparecem quando registares despesas.</p>')+
+    expenseStatistics(current)+
     card('Objetivos de poupança',btn('+ Objetivo','goal:new')+(state.goals.length?state.goals.map(x=>row(btn(esc(x.name),'goal:'+x.id),money(x.current)+' / '+money(x.target))+`<div class="bar"><i style="width:${Math.max(0,Math.min(100,n(x.current)/Math.max(1,n(x.target))*100))}%"></i></div>`).join(''):'<p class="muted">Define uma meta para acompanhar a tua poupança.</p>'))+'</div>';
 }
 function financeAction(action){

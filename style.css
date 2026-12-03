@@ -103,6 +103,9 @@ a { color: var(--accent); }
 .metrics small { font-size: .75rem; }
 .finance-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .finance-cycle { border-top: 3px solid var(--accent); }
+.expense-history { width: 100%; font-variant-numeric: tabular-nums; }
+.expense-history th, .expense-history td { text-align: right; padding-block: 4px; }
+.expense-history th:first-child { text-align: left; }
 .finance-page > section:not(.month) { border-top: 3px solid var(--accent); }
 .finance-page > section h2 { margin-bottom: 12px; }
 .finance-page > section .row strong { font-variant-numeric: tabular-nums; }
