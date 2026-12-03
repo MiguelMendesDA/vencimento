@@ -6,7 +6,7 @@ const n = v => Math.max(0, Number(v) || 0), monthKey = d => `${d.getFullYear()}-
 function businessDates(month) { const out = [], d = new Date(month.getFullYear(), month.getMonth(), 1); while (d.getMonth() === month.getMonth()) { if (![0, 6].includes(d.getDay())) out.push(new Date(d)); d.setDate(d.getDate() + 1); } return out; }
 
 export const PayslipMonthlyEstimator = {
-  estimate({ payslipMonth = new Date(), shiftTypes = [], entries = [], salary = {}, municipalHolidays = [], otherDeductions = [], monthlyIRSRates = [], secondJobEntries = [], secondJobRateRules = [], secondJobPremiums = [], secondJobIrsRates = [] } = {}) {
+  estimate({ payslipMonth = new Date(), shiftTypes = [], entries = [], salary = {}, municipalHolidays = [], otherDeductions = [], monthlyIRSRates = [], secondJobEntries = [], secondJobRateRules = [], secondJobPremiums = [], secondJobIrsRates = [], secondJobMajorations = [] } = {}) {
     const analysisMonth = new Date(payslipMonth.getFullYear(), payslipMonth.getMonth() - 1, 1), monthEntries = entries.filter(e => monthKey(new Date(e.date)) === monthKey(analysisMonth)), receiptEntries = entries.filter(e => monthKey(new Date(e.date)) === monthKey(payslipMonth));
     const rates = monthlyIRSRates.find(r => +r.year === payslipMonth.getFullYear() && +r.month === payslipMonth.getMonth() + 1), irs = +(rates?.irsRatePercent ?? salary.irsRatePercent ?? 0), supplementalIrs = +(rates?.overtimeIrsRatePercent ?? salary.overtimeIrsRatePercent ?? 0), secondIrs = +(rates?.secondJobIrsRatePercent ?? salary.secondJobIrsRatePercent ?? 0);
     const workedDays = monthEntries.filter(e => { const shift = shiftTypes.find(s => s.code === e.shiftTypeCode); return !!shift && shift.isPaid !== false && !shift.isDayOff; }).length;
@@ -21,11 +21,16 @@ export const PayslipMonthlyEstimator = {
     const items=secondJobEntries.filter(e=>monthKey(new Date(e.date))===monthKey(analysisMonth)).sort((a,b)=>new Date(a.date)-new Date(b.date)).flatMap(e=>{
       const rule=secondJobRateRules.find(r=>r.id===e.rateRuleID)||secondJobRateRules.find(r=>r.code===e.shiftTypeCode&&(!e.workplaceID||r.workplaceID===e.workplaceID));
       if(!rule)return [];
+      const matchingRules=secondJobMajorations.filter(r=>r.workplaceID===rule.workplaceID);
+      const majoration=SupplementCalculator.supplementPayBreakdown(
+        [{date:new Date(e.date),shiftTypeCode:rule.code||rule.id}],
+        [{...rule,code:rule.code||rule.id,isPaid:true,isDayOff:false}],
+        {remunerationMode:'privateSector',baseRValue:n(rule.hourlyRate),privateSupplementRulesData:JSON.stringify(matchingRules)},municipalHolidays).total;
       const start=+rule.startHour*60+(+rule.startMinute),end=+rule.endHour*60+(+rule.endMinute);
-      return [{hours:(end>start?end-start:end+1440-start)/60,baseHourlyRate:n(rule.hourlyRate),workplaceID:rule.workplaceID,rateRuleID:rule.id,irsRatePercent:rule.irsRatePercent}];
+      return [{majoration,hours:(end>start?end-start:end+1440-start)/60,baseHourlyRate:n(rule.hourlyRate),workplaceID:rule.workplaceID,rateRuleID:rule.id,irsRatePercent:rule.irsRatePercent}];
     });
     const secondJobGrossByWorkplace=new Map();
-    let secondJobGrossPay=items.reduce((t,i)=>{const amount=i.hours*i.baseHourlyRate;secondJobGrossByWorkplace.set(i.workplaceID,(secondJobGrossByWorkplace.get(i.workplaceID)||0)+amount);return t+amount;},0);
+    let secondJobGrossPay=items.reduce((t,i)=>{const amount=i.hours*i.baseHourlyRate+i.majoration;secondJobGrossByWorkplace.set(i.workplaceID,(secondJobGrossByWorkplace.get(i.workplaceID)||0)+amount);return t+amount;},0);
     for(const workplaceID of new Set(items.map(i=>i.workplaceID))){
       const premium=SecondJobPremiumRuleStore.premiumPay(items.filter(i=>i.workplaceID===workplaceID),secondJobPremiums.filter(r=>r.workplaceID===workplaceID&&!r.rateRuleID));
       secondJobGrossPay+=premium;secondJobGrossByWorkplace.set(workplaceID,(secondJobGrossByWorkplace.get(workplaceID)||0)+premium);

@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {PayslipMonthlyEstimator as E} from '../PayslipMonthlyEstimate.js';
+import {settingsView,editConfiguration} from '../SettingsView.js';
+const rules=['a','b'].map(id=>({id,code:id,workplaceID:id,startHour:20,startMinute:0,endHour:4,endMinute:0,hourlyRate:10}));
+const entries=rules.map(r=>({date:'2026-11-03',rateRuleID:r.id}));
+const majorations=[25,50].map(majorationPercent=>({workplaceID:'a',isEnabled:true,dayKind:'any',startHour:22,startMinute:0,endHour:2,endMinute:0,majorationPercent}));
+const input={payslipMonth:new Date(2026,11,1),secondJobEntries:entries,secondJobRateRules:rules,secondJobMajorations:majorations,secondJobPremiums:[{workplaceID:'a',fromHours:4,toHours:0,premiumPercent:50,isEnabled:true}],secondJobIrsRates:[{workplaceID:'a',ratePercent:10},{workplaceID:'b',ratePercent:20}]};
+const p=E.estimate(input);
+// A: 80 base + 20 night + 20 progressive. B: 80, unaffected by A's rules.
+assert.equal(p.secondJobGrossPay,200);
+assert.equal(p.secondJobIrsDeduction,28);
+assert.equal(E.estimate({...input,secondJobMajorations:majorations.map(r=>({...r,isEnabled:false}))}).secondJobGrossPay,180);
+assert.equal(E.estimate({...input,secondJobEntries:entries.filter(e=>e.rateRuleID==='b')}).secondJobGrossPay,80);
+const state={settings:{},workplaces:[{id:'a',name:'Hospital A'}],rateRules:rules,premiums:input.secondJobPremiums,privateRules:[]};
+let fields;
+const helpers={uid:()=> 'new-id',field:(name,label,type,value,opts)=>({name,label,type,value,opts}),edit:(_,f)=>{fields=f;}};
+editConfiguration(state,'config:premiums:new:a',helpers);
+assert.equal(fields.find(f=>f.name==='workplaceID').opts[0].label,'Hospital A');
+assert.equal(fields.find(f=>f.name==='rateRuleID').opts.some(o=>o.value==='b'),false);
+editConfiguration({settings:{},privateRules:[]},'config:privateRules:new',helpers);
+assert.equal(fields.some(f=>f.name==='workplaceID'),false);
+const html=settingsView(state,{card:(t,b)=>t+b,btn:(t,a)=>t+a,esc:String,money:String});
+assert.ok(html.includes('4–∞ h/mês'));
+assert.ok(html.includes('Majorações do emprego principal'));
+console.log('PASS: isolamento por emprego, escalões, sobreposição, meia-noite, IRS e formulários');
