@@ -18,11 +18,16 @@ export function settingsView(state, {card,btn,esc,money}) {
   let html='<p class="notice">Configura o teu perfil e as regras usadas no recibo. Guarda cada secção após editar.</p>';
   for(const [title,fields] of Object.entries(groups)) html+=card(title,`<form data-settings-form><div class="settings-grid">${fields.map(([k,l,t])=>input(k,l,t,values[k])).join('')}</div><button class="primary emoji-action" aria-label="Guardar ${esc(title.toLowerCase())}" title="Guardar">💾<span class="sr-only">Guardar ${title.toLowerCase()}</span></button></form>`);
   const collections={workplaces:['Empregos adicionais','name'],rateRules:['Turnos de acumulação','code'],premiums:['Escalões de acumulação','title'],privateRules:['Regras de majoração do privado','title'],otherDeductions:['Outros descontos','name'],monthlyIRSRates:['IRS por mês','period']};
-  for(const [key,[title,label]] of Object.entries(collections)) html+=card(title,btn('+ Adicionar','config:'+key)+ (state[key]||[]).map(x=>`<div class="row">${btn(esc(x[label]||`${x.year||''}-${x.month||''}`),'config:'+key+':'+x.id)+`<small>${esc((state.workplaces||[]).find(w=>w.id===x.workplaceID)?.name||'')}${x.isEnabled===false?' · Inativo':''}</small>`}</div>`).join(''));
+  const renderCollection=(key,[title,label],workplaceID='')=>`<div class="settings-subsection"><h3>${title}</h3>${btn('+ Adicionar',`config:${key}:new${workplaceID?':'+workplaceID:''}`)}${(state[key]||[]).filter(x=>!workplaceID||x.workplaceID===workplaceID).map(x=>`<div class="row">${btn(esc(x[label]||`${x.year||''}-${x.month||''}`),`config:${key}:${x.id}`)+`<small>${esc((state.workplaces||[]).find(w=>w.id===x.workplaceID)?.name||'')}${x.isEnabled===false?' · Inativo':''}</small></div>`}</div>`).join('')}</div>`;
+  const groupedKeys=['rateRules','premiums','privateRules'];
+  const workplaceGroups=(state.workplaces||[]).map(workplace=>`<div class="employment-group"><h3>💼 ${esc(workplace.name)} ${btn('✏️',`config:workplaces:${workplace.id}`)}</h3>${groupedKeys.map(key=>renderCollection(key,collections[key],workplace.id)).join('')}</div>`).join('');
+  const unassigned=(state.privateRules||[]).some(rule=>!rule.workplaceID)?renderCollection('privateRules',collections.privateRules):'';
+  html+=card('Empregos e regras',btn('+ Adicionar','config:workplaces')+workplaceGroups+unassigned);
+  for(const [key,value] of Object.entries(collections).slice(4)) html+=card(value[0],renderCollection(key,value));
   html+=card('Foto de perfil',`${s.photo?`<img src="${esc(s.photo)}" width="72" height="72" style="border-radius:50%;object-fit:cover" alt="Foto de perfil">`:''}<label>Adicionar ou alterar foto<input type="file" accept="image/*" id="profile-photo"></label>${btn('Remover foto','config:photo')}`);
   html+=card('Horário',btn('Gerir turnos','shifts')+btn('Feriados municipais','holidays')+btn('Exportar calendário','ics'));
   html+=card('Avisos e calendário',btn('Autorizar notificações','notification-permission')+btn('Exportar turnos com lembretes','ics')+'<p class="notice">Os avisos do navegador funcionam com a app aberta. Para receber avisos com a app fechada, importa os turnos com lembretes no teu calendário. Depois de alterar o horário, volta a exportar.</p>');
-  html+=card('Legal e suporte','<p><a href="https://vencimento.pt/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p><p><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">EULA da aplicação Apple</a></p><p><a href="https://vencimento.pt/ajuda.html" target="_blank" rel="noopener">Ajuda</a></p><p><a href="https://vencimento.pt/suporte.html" target="_blank" rel="noopener">Contactar suporte</a></p><small>Vencimento PWA · 1.4</small>');
+  html+=card('Legal e suporte','<p><a href="https://vencimento.pt/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p><p><a href="https://vencimento.pt/ajuda.html" target="_blank" rel="noopener">Ajuda</a></p><p><a href="https://vencimento.pt/suporte.html" target="_blank" rel="noopener">Contactar suporte</a></p><small>Vencimento PWA · 1.4</small>');
   return html;
 }
 
@@ -39,30 +44,32 @@ export function saveSettings(state,form) {
 }
 
 export function editConfiguration(state,action,{edit,field,uid}) {
-  const [,key,id]=action.split(':');
+  const [,key,rawId,contextWorkplaceID]=action.split(':');
+  const id=rawId&&rawId!=='new'?rawId:undefined;
+  const selectedWorkplaceID=contextWorkplaceID||state[key]?.find(x=>x.id===id)?.workplaceID||'';
   if(key==='photo'){delete state.settings.photo;return;}
   const schemas={
     workplaces:[['name','Nome']],
-    rateRules:[['workplaceID','Emprego', (state.workplaces||[]).map(w=>({value:w.id,label:w.name}))],['code','Sigla'],['dayCategory','Tipo',['weekday','weekend']],['start','Início','time'],['end','Fim','time'],['hourlyRate','Valor/hora (€)','number']],
-    premiums:[['rateRuleID','Aplicar ao turno (vazio = emprego inteiro)',[{value:'',label:'Todo o emprego'},...(state.rateRules||[]).map(r=>({value:r.id,label:r.code+' · '+((state.workplaces||[]).find(w=>w.id===r.workplaceID)?.name||'')}))]],['workplaceID','Emprego',(state.workplaces||[]).map(w=>w.id)],['title','Nome'],['fromHours','A partir de horas','number'],['toHours','Até horas (0 = sem limite)','number'],['premiumPercent','Majoração (%)','number'],['isEnabled','Ativo',['Sim','Não']]],
-    privateRules:[['title','Nome'],['dayKind','Tipo de dia',['weekday','weekend','saturday','sunday','holiday','any']],['start','Início','time'],['end','Fim','time'],['majorationPercent','Majoração (%)','number'],['isEnabled','Ativo',['Sim','Não']]],
+    rateRules:[['workplaceID','Emprego', (state.workplaces||[]).filter(w=>!selectedWorkplaceID||w.id===selectedWorkplaceID).map(w=>({value:w.id,label:w.name}))],['code','Sigla'],['dayCategory','Tipo',['weekday','weekend']],['start','Início','time'],['end','Fim','time'],['hourlyRate','Valor/hora (€)','number']],
+    premiums:[['rateRuleID','Aplicar ao turno (vazio = emprego inteiro)',[{value:'',label:'Todo o emprego'},...(state.rateRules||[]).filter(r=>!selectedWorkplaceID||r.workplaceID===selectedWorkplaceID).map(r=>({value:r.id,label:r.code+' · '+((state.workplaces||[]).find(w=>w.id===r.workplaceID)?.name||'')}))]],['workplaceID','Emprego',(state.workplaces||[]).filter(w=>!selectedWorkplaceID||w.id===selectedWorkplaceID).map(w=>w.id)],['title','Nome'],['fromHours','A partir de horas','number'],['toHours','Até horas (0 = sem limite)','number'],['premiumPercent','Majoração (%)','number'],['isEnabled','Ativo',['Sim','Não']]],
+    privateRules:[['workplaceID','Emprego',(state.workplaces||[]).filter(w=>!selectedWorkplaceID||w.id===selectedWorkplaceID).map(w=>w.id)],['title','Nome'],['dayKind','Tipo de dia',['weekday','weekend','saturday','sunday','holiday','any']],['start','Início','time'],['end','Fim','time'],['majorationPercent','Majoração (%)','number'],['isEnabled','Ativo',['Sim','Não']]],
     otherDeductions:[['name','Nome'],['mode','Tipo',['fixed','rate']],['fixedAmount','Valor fixo (€)','number'],['ratePercent','Percentagem (%)','number']],
     monthlyIRSRates:[['year','Ano','number'],['month','Mês (1–12)','number'],['irsRatePercent','IRS (%)','number'],['overtimeIrsRatePercent','IRS suplementar (%)','number'],['secondJobIrsRatePercent','IRS acumulação (%)','number']]
   };
   if(!schemas[key])return;
-  if(['rateRules','premiums'].includes(key)&&!state.workplaces?.length){alert('Adiciona primeiro um emprego.');return;}
+  if(['rateRules','premiums','privateRules'].includes(key)&&!state.workplaces?.length){alert('Adiciona primeiro um emprego.');return;}
   state[key]??=[]; const old=state[key].find(x=>x.id===id)||{year:new Date().getFullYear(),month:new Date().getMonth()+1,start:'08:00',end:'16:00'};
   const optionLabels={weekday:'Semana',weekend:'Fim de semana',saturday:'Sábado',sunday:'Domingo',holiday:'Feriado / descanso',any:'Qualquer dia',fixed:'Valor fixo',rate:'Percentagem'};
   for(const entry of schemas[key])if(Array.isArray(entry[2]))entry[2]=entry[2].map(o=>typeof o==='string'?{value:o,label:optionLabels[o]||o}:o);
   edit('Editar configuração',schemas[key].map(([k,l,t])=>field(k,l,Array.isArray(t)?'select':t||'text',k==='isEnabled'?(old[k]===false?'Não':'Sim'):old[k]??(t==='number'?0:t==='time'?'00:00':Array.isArray(t)?(t[0]?.value??t[0]):''),Array.isArray(t)?t:[])).concat(field('action','Ação','select','Guardar',['Guardar',...(id?['Apagar']:[])])),v=>{
-    if(v.action==='Apagar'){if((key==='workplaces'&&((state.rateRules||[]).some(r=>r.workplaceID===id)||(state.premiums||[]).some(r=>r.workplaceID===id)))||(key==='rateRules'&&((state.secondJobEntries||[]).some(e=>e.rateRuleID===id)||(state.premiums||[]).some(r=>r.rateRuleID===id)))){alert('Este registo está em utilização. Remove primeiro os registos associados.');return false;}state[key]=state[key].filter(x=>x.id!==id);return;}
+    if(v.action==='Apagar'){if((key==='workplaces'&&((state.rateRules||[]).some(r=>r.workplaceID===id)||(state.premiums||[]).some(r=>r.workplaceID===id)||(state.privateRules||[]).some(r=>r.workplaceID===id)))||(key==='rateRules'&&((state.secondJobEntries||[]).some(e=>e.rateRuleID===id)||(state.premiums||[]).some(r=>r.rateRuleID===id)))){alert('Este registo está em utilização. Remove primeiro os registos associados.');return false;}state[key]=state[key].filter(x=>x.id!==id);return;}
     for(const [k,,t] of schemas[key])if(t==='number'){v[k]=Number(v[k]);if(!Number.isFinite(v[k])||v[k]<0){alert('Indica valores positivos.');return false;}}
     if(key==='monthlyIRSRates'&&(!Number.isInteger(v.year)||v.year<1900||!Number.isInteger(v.month)||v.month<1||v.month>12)){alert('Indica um ano e mês válidos.');return false;}
     for(const prefix of ['start','end'])if(v[prefix]){const [h,m]=v[prefix].split(':').map(Number);v[prefix+'Hour']=h;v[prefix+'Minute']=m;}
     if('isEnabled'in v)v.isEnabled=v.isEnabled==='Sim';
     if(['workplaces','otherDeductions'].includes(key)&&!v.name?.trim()){alert('Indica um nome.');return false;}
     if(key==='rateRules'&&(!v.code?.trim()||!v.hourlyRate)){alert('Indica uma sigla e um valor/hora positivo.');return false;}
-    if(['rateRules','premiums'].includes(key)&&!(state.workplaces||[]).some(w=>w.id===v.workplaceID)){alert('Seleciona um emprego.');return false;}
+    if(['rateRules','premiums','privateRules'].includes(key)&&!(state.workplaces||[]).some(w=>w.id===v.workplaceID)){alert('Seleciona um emprego.');return false;}
     if(key==='premiums'&&v.rateRuleID&&!(state.rateRules||[]).some(r=>r.id===v.rateRuleID&&r.workplaceID===v.workplaceID)){alert('O turno deve pertencer ao emprego selecionado.');return false;}
     if(key==='premiums'&&v.toHours>0&&v.toHours<v.fromHours){alert('O limite final deve ser maior que o inicial.');return false;}
     delete v.action;state[key]=state[key].filter(x=>x.id!==id && !(key==='monthlyIRSRates'&&x.year===v.year&&x.month===v.month));state[key].push({...old,...v,id:id||uid()});
