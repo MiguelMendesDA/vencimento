@@ -168,7 +168,21 @@ function financePeriod(key){
   const [year,monthNumber]=key.split('-').map(Number),nextDate=new Date(year,monthNumber,1),nextKey=`${nextDate.getFullYear()}-${String(nextDate.getMonth()+1).padStart(2,'0')}`;
   const currentIncome=state.finance.find(x=>x.sourcePayslip===key),nextIncome=state.finance.find(x=>x.sourcePayslip===nextKey);
   const fallback=(date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-23`;
-  return {start:currentIncome?.date||fallback(new Date(year,monthNumber-1,1)),end:nextIncome?.date||fallback(nextDate),nextKey};
+  return {start:currentIncome?.date||fallback(new Date(year,monthNumber-1,1)),end:nextIncome?.date||fallback(nextDate),nextKey,startDefined:!!currentIncome,endDefined:!!nextIncome};
+}
+function financePeriodHeader(period){
+  const format=date=>new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short',year:'numeric'});
+  const last=new Date(period.end+'T00:00:00');last.setDate(last.getDate()-1);
+  const lastKey=dateKey(last);
+  const active=today>=period.start&&today<period.end;
+  const status=active?'Em curso':today<period.start?'Próximo período':'Período anterior';
+  return monthBar()+`<section class="finance-cycle" aria-label="Período financeiro">
+    <div class="cycle-heading"><h2>Entre recebimentos</h2><span class="cycle-status">${status}</span></div>
+    <p class="cycle-range">${format(period.start)} → ${format(lastKey)}</p>
+    <div class="cycle-dates"><div><small>Início do período</small><strong>${format(period.start)}</strong><small>${period.startDefined?'Data de recebimento definida':'Previsto · dia 23'}</small></div><div><small>Próximo recebimento</small><strong>${format(period.end)}</strong><small>${period.endDefined?'Data definida':'Previsto · dia 23'}</small></div></div>
+    <p class="notice">O mês acima identifica o recibo que inicia o período. Os movimentos de ${format(period.end)} já pertencem ao período seguinte.</p>
+    <details class="cycle-help"><summary>Como são calculados os totais?</summary><p>Contamos os movimentos desde o recebimento até à véspera do seguinte. Sem data definida, usamos o dia 23. Ao alterar a data de recebimento num recibo, os dois períodos vizinhos ajustam-se.</p><p>As despesas fixas previstas também entram nos totais. Débito direto é parte das despesas, não um desconto adicional. O saldo previsto deduz despesas, poupança e investimentos aos rendimentos registados.</p></details>
+  </section>`;
 }
 function finance(){
   const period=financePeriod(mk());
@@ -180,12 +194,11 @@ function finance(){
   const imported=items.find(x=>x.sourcePayslip===mk());
   const categories=[...new Set(items.filter(x=>x.type==='Despesa').map(x=>x.category||'Outros'))];
   const budget=n(state.financeBudgets?.[mk()]);
-  return monthBar()+`<div class="metrics">${metric('Rendimentos',money(income))}${metric('Despesas',money(expenses))}${metric('Débito direto',money(directDebitTotal))}${metric('Disponível',money(income-expenses-reserved))}</div>`+
+  return financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Rendimentos registados',money(income))}${metric('Despesas do período',money(expenses))}${metric('Inclui débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div>`+
     card('Rendimento do recibo',row('Líquido estimado',money(estimate().net))+
-      '<p class="muted">Importa o líquido do recibo do mês selecionado. Se o recibo mudar, volta a atualizar o rendimento.</p>'+
+      '<p class="muted">Define a data em que recebeste ao importar ou atualizar. O valor estimado só entra nos totais depois de importado.</p>'+
       btn(imported?'Atualizar rendimento do recibo':'Importar rendimento do recibo','finance-import','primary'))+
-    card('Período financeiro',row('De',new Date(period.start+'T00:00:00').toLocaleDateString('pt-PT'))+row('Até',new Date(period.end+'T00:00:00').toLocaleDateString('pt-PT')))+
-    card('Orçamento mensal',row('Limite de despesas',budget?money(budget):'Por definir')+
+    card('Orçamento do período',row('Limite de despesas',budget?money(budget):'Por definir')+
       (budget?row(expenses>budget?'Acima do orçamento':'Ainda disponível',money(Math.abs(budget-expenses)))+`<div class="bar"><i style="width:${Math.min(100,expenses/budget*100)}%"></i></div>`:'')+
       row('Poupança e investimento',money(reserved))+btn('Definir orçamento','finance-budget'))+
     card('Movimentos',btn('+ Movimento','finance:new','primary')+btn('Categorias','finance-categories')+

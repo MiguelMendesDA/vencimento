@@ -101,6 +101,16 @@ a { color: var(--accent); }
 .metrics section { min-width: 0; padding: 10px; margin: 0; }
 .metrics strong { display: block; font-size: clamp(14px, 4vw, 21px); margin-top: 5px; overflow-wrap: anywhere; }
 .metrics small { font-size: .75rem; }
+.finance-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.finance-cycle { border-top: 3px solid var(--accent); }
+.cycle-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cycle-heading h2 { margin: 0; }
+.cycle-status { font-size: .75rem; padding: 5px 9px; border-radius: 999px; background: var(--soft); color: var(--accent); }
+.cycle-range { font-size: 1.15rem; font-weight: 650; margin: 16px 0; }
+.cycle-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.cycle-dates strong, .cycle-dates small { display: block; margin: 5px 0; }
+.cycle-help { border-top: 1px solid var(--line); padding-top: 12px; font-size: .875rem; }
+.cycle-help summary { color: var(--accent); cursor: pointer; min-height: 32px; }
 .metrics, dd, .row strong { font-variant-numeric: tabular-nums; }
 .month {
   display: grid;
