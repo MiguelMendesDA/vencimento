@@ -284,3 +284,4 @@ input[type="checkbox"] { display: inline-block; width: 20px; min-height: 20px; m
     --danger: #ff453a;
   }
 }
+#fields label[hidden] { display: none; }

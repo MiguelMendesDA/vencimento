@@ -350,7 +350,7 @@ function render() {
 }
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());return [field('name','Descrição','text',o.name),field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions),field('directDebit','Paga por débito direto','checkbox',o.directDebit?'true':'')]}
-function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.directDebit=v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})});
+function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.category=v.type==='Despesa'?v.category:'';v.recurrenceWeekday=v.recurrence==='weekly'?v.recurrenceWeekday:null;v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.directDebit=v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);state[collection].push({...old,...v,id:old?.id||uid()})});
   if(collection==='finance' && old){
     const remove=document.createElement('button');
     remove.type='button'; remove.className='danger'; remove.textContent='Apagar'; remove.dataset.act='remove-movement';
@@ -483,14 +483,27 @@ function syncFinanceRecurrenceFields(){
   if(directDebit&&!directDebit.dataset.initialized){directDebit.checked=directDebit.value==='true';directDebit.dataset.initialized='true';}
   const fixed=$('fields')?.querySelector('[name="fixed"]');
   if(!fixed)return;
-  const visible=fixed.value==='Sim';
-  for(const name of ['recurrence','recurrenceWeekday']){
-    const input=$('fields').querySelector(`[name="${name}"]`);
-    if(input?.closest('label'))input.closest('label').hidden=!visible;
+  const controls=$('form').elements;
+  const expense=controls.namedItem('type').value==='Despesa';
+  const recurring=expense && fixed.value==='Sim';
+  const recurrence=controls.namedItem('recurrence');
+  const weekly=recurrence.value==='weekly';
+  for(const [name,visible] of Object.entries({
+    category:expense, fixed:expense, directDebit:expense,
+    recurrence:recurring, recurrenceWeekday:recurring && weekly
+  })){
+    const control=controls.namedItem(name);
+    control.disabled=!visible;
+    control.closest('label').hidden=!visible;
   }
+  directDebit.value='true';
+  const day=Number(controls.namedItem('date').value.slice(8));
+  recurrence.querySelector('[value="monthly"]').textContent=day ? 'Mensal · dia '+day : 'Mensal';
 }
 new MutationObserver(syncFinanceRecurrenceFields).observe($('fields'),{childList:true});
-document.addEventListener('change',event=>{if(event.target.name==='fixed')syncFinanceRecurrenceFields();});
+document.addEventListener('change',event=>{
+  if(['type','fixed','recurrence','date'].includes(event.target.name))syncFinanceRecurrenceFields();
+});
 
 function showShiftManager() {
   $('dialogTitle').textContent='Gerir turnos';
