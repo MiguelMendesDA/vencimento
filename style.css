@@ -92,6 +92,9 @@ button {
   font-weight: 600;
 }
 .emoji-action { display: inline-grid; place-items: center; min-width: 44px; padding-inline: 12px; font-size: 1.15rem; }
+#qr-modal { max-width: min(92vw, 430px); }
+#qr-reader { min-height: 260px; overflow: hidden; border-radius: 14px; background: #111; }
+#qr-reader video { width: 100% !important; border-radius: 14px; }
 button { -webkit-tap-highlight-color: transparent; transition: background .15s ease, transform .15s ease; }
 button:active { background: var(--soft); transform: scale(.97); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
