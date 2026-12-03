@@ -175,6 +175,7 @@ a { color: var(--accent); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chip.extra-chip { background: #ff9f0a; color: #1c1c1e; }
 nav {
   bottom: 0;
   justify-content: center;
