@@ -1,4 +1,5 @@
 'use strict';
+import {cycle as siadapCycle, reviewPoints} from './SiadapRules.js';
 import { settingsView, saveSettings, editConfiguration } from './SettingsView.js';
 import { ShiftType, ShiftEntry, SalarySettings } from './VencimentoModels.js';
 import { MunicipalHoliday } from './SupportModels.js';
@@ -25,7 +26,41 @@ const tabs=['Horário','Finanças','Recibo','SIADAP','Definições'],icons=['▦
 const buttonIcons={'Hoje':'📍','Alterar próximo recebimento':'📅','Editar rendimento':'✏️','Remover rendimento':'🗑️','Adicionar rendimento':'➕','Definir orçamento':'🎯','Categorias':'🏷️','Ajustes manuais':'🛠️','Exportar cópia JSON':'📤','Importar cópia JSON':'📥','Apagar dados':'🗑️','Gerir turnos':'🛠️','Feriados municipais':'📅','Exportar calendário':'📤','Autorizar notificações':'🔔','Exportar turnos com lembretes':'📤','Autorizar notificações':'🔔','+ Movimento':'➕','+ Objetivo':'🎯','+ Avaliação':'📝','+ Registar progressão':'📈','+ Registar turno':'➕'};
 const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`, card=(title,body)=>`<section><h2>${title}</h2>${body}</section>`, metric=(a,b)=>`<section><small>${a}</small><strong>${b}</strong></section>`, btn=(a,act,cls='')=>{const icon=buttonIcons[a]||(/^\+ /.test(a)?'➕':'');return `<button class="${cls}${icon?' emoji-action':''}" data-act="${esc(act)}"${icon?` aria-label="${esc(a)}" title="${esc(a)}"`:''}>${icon?`<span aria-hidden="true">${icon}</span><span class="sr-only">${a}</span>`:a}</button>`}, monthBar=()=>`<section class="month">${'<button data-act="prev" aria-label="Mês anterior" title="Mês anterior">‹</button>'}<strong aria-live="polite">${month.toLocaleDateString('pt-PT',{month:'long',year:'numeric'})}</strong>${btn('Hoje','today')}${'<button data-act="next" aria-label="Mês seguinte" title="Mês seguinte">›</button>'}</section>`;
 function field(name,label,type='text',value='',opts=[]){return {name,label,type,value,opts}}
+function editSiadapReview(id){
+  const old=state.reviews.find(r=>r.id===id)||{};
+  edit('Avaliação SIADAP',[
+    field('year','Ano da avaliação','number',old.year||new Date().getFullYear()),
+    field('years','Anos contabilizados','select',old.years??'2',['1','2']),
+    field('classification','Menção homologada','select',old.classification||'',[]),
+    field('score','Nota quantitativa (0–5)','number',old.score??0),
+    field('objectives','Objetivos','text',old.objectives||''),
+    field('action','Ação','select','Guardar',['Guardar',...(old.id?['Apagar']:[])])
+  ],v=>{
+    if(v.action==='Apagar'){state.reviews=state.reviews.filter(r=>r.id!==id);return;}
+    const rule=siadapCycle(v.year);
+    if(!Number.isInteger(Number(v.year))||Number(v.year)<1900||Number(v.score)<0||Number(v.score)>5){alert('Indica um ano válido e uma nota entre 0 e 5.');return false;}
+    if(state.reviews.some(r=>r.id!==id&&siadapCycle(r.year).start===rule.start)){alert('Já existe uma avaliação neste ciclo. Edita o registo existente.');return false;}
+    delete v.action;
+    state.reviews=state.reviews.filter(r=>r.id!==id);
+    state.reviews.push({...old,...v,year:rule.start,years:rule.biennial?v.years:'1',id:old.id||uid()});
+  });
+  const form=$('form'),note=document.createElement('p');note.className='notice';note.setAttribute('role','status');$('fields').prepend(note);
+  const sync=()=>{
+    const rule=siadapCycle(form.elements.year.value),select=form.elements.classification,selected=select.value||old.classification;
+    select.innerHTML=Object.entries(rule.mentions).map(([label,points])=>`<option value="${esc(label)}">${esc(label)} · ${points} pts</option>`).join('');
+    select.value=selected in rule.mentions?selected:Object.keys(rule.mentions)[2];
+    form.elements.years.closest('label').style.display=rule.biennial?'':'none';
+    note.textContent='Ciclo '+rule.label+' · '+(rule.biennial?'Bienal. Um ano contabiliza metade dos pontos.':'Anual.')+' Pontos: '+reviewPoints({year:rule.start,classification:select.value,years:form.elements.years.value});
+  };
+  $('fields').oninput=sync;$('fields').onchange=sync;sync();
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-act^="review:"]');
+  if(!button)return;
+  event.preventDefault();event.stopImmediatePropagation();editSiadapReview(button.dataset.act.split(':')[1]);
+},true);
 function edit(title,fields,callback){
+  $('fields').oninput=null;$('fields').onchange=null;
   const form=$('form'),actions=form.querySelector('.actions');
   actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
   const submit=form.querySelector('[type="submit"]');
@@ -461,13 +496,13 @@ function deleteCategory(index){
   $('modal').close();save('Categoria apagada');
 }
 function stats(){let r=rows(mk()),h=totalHours(r);return monthBar()+`<div class="metrics">${metric('Horas',h.toFixed(1))}${metric('Dias registados',r.length)}${metric('Atividades',money(r.reduce((a,[d,e])=>a+n(e.income),0)))}</div>`+card('Distribuição de turnos',state.shifts.map(s=>{let count=r.reduce((a,[d,e])=>a+[e.code,e.second].filter(c=>c===s.code).length,0);return row(esc(s.name),count)+`<div class="bar"><i style="width:${Math.min(100,count/Math.max(1,r.length*2)*100)}%"></i></div>`}).join(''))}
-function points(r){let y=n(r.year),map=y<=2021?{'Excelente':6,'Relevante':4,'Adequado':2,'Inadequado':-2}:y<=2023?{'Excelente':6,'Muito Bom':4,'Bom':3,'Regular':2,'Inadequado':0}:{'Excelente':3,'Muito Bom':2,'Bom':1.5,'Regular':1,'Inadequado':0};return (map[r.classification]||0)*(y<=2023?n(r.years)/2:1)}
-function siadap(){let earned=state.reviews.reduce((a,r)=>a+points(r),0),used=state.usage.reduce((a,r)=>a+n(r.points),0);return `<div class="metrics">${metric('Ganhos',earned)}${metric('Usados',used)}${metric('Saldo',earned-used)}</div>`+card('Avaliação',btn('+ Avaliação','review:new','primary')+state.reviews.map(r=>row(btn(esc(r.year)+' · '+esc(r.classification),'review:'+r.id),points(r)+' pts')).join(''))+card('Progressão',btn('+ Registar progressão','usage:new')+state.usage.map(r=>row(btn(esc(r.year),'usage:'+r.id),'-'+esc(r.points)+' pts')).join('')+'<p class="notice">Meta de referência: 8 pontos. Confirma a menção homologada e as condições administrativas.</p>')}
+function points(r){return reviewPoints(r)}
+function siadap(){let earned=state.reviews.reduce((a,r)=>a+points(r),0),used=state.usage.reduce((a,r)=>a+n(r.points),0);return `<div class="metrics">${metric('Ganhos',earned)}${metric('Usados',used)}${metric('Saldo',earned-used)}</div>`+card('Avaliação',btn('+ Avaliação','review:new','primary')+[...state.reviews].sort((a,b)=>b.year-a.year).map(r=>row(btn(esc(siadapCycle(r.year).label)+' · '+esc(r.classification),'review:'+r.id),points(r)+' pts')).join(''))+card('Progressão',btn('+ Registar progressão','usage:new')+state.usage.map(r=>row(btn(esc(r.year),'usage:'+r.id),'-'+esc(r.points)+' pts')).join('')+'<p class="notice">Meta de referência: 8 pontos. Confirma a menção homologada e as condições administrativas.</p>')}
 function settingsGroup(title, body) {
   const info={Perfil:['👤','Identificação e profissão'],Remuneração:['💶','Salário base e taxas'],'Alimentação e subsídios':['🍽️','Valores diários e subsídios'],'Período de cálculo':['🕒','Limites do período diurno'],Notificações:['🔔','Antecedência dos lembretes'],Acumulação:['💼','Empregos, turnos e regras'],'Outros descontos':['🧾','Valores fixos ou percentagens'],'IRS por mês':['📆','Taxas específicas por mês'],'Foto de perfil':['📷','Personaliza o teu perfil'],Horário:['📅','Turnos e feriados'],'Avisos e calendário':['🔔','Permissões e exportação'],'Legal e suporte':['💬','Privacidade e ajuda'],'Dados locais':['💾','Cópias de segurança e reposição'],Instalação:['📱','Acesso pelo ecrã principal']}[title]||['⚙️',''];
   return `<details class="settings-group" data-group="${esc(title)}"><summary><span class="settings-symbol" aria-hidden="true">${info[0]}</span><span class="settings-heading"><strong>${esc(title)}</strong><small>${info[1]}</small></span></summary><div class="settings-body">${body}</div></details>`;
 }
-function settings(){return settingsView(state,{card:settingsGroup,btn,esc,money})+settingsGroup('Dados locais',btn('Exportar cópia JSON','backup')+btn('Importar cópia JSON','restore')+btn('Apagar dados','reset','danger')+'<p class="notice">Os dados ficam neste navegador. Não são sincronizados. Exporta regularmente uma cópia.</p>')+settingsGroup('Instalação','<p>No Safari, usa Partilhar → Adicionar ao ecrã principal. A aplicação funciona offline após o primeiro carregamento bem-sucedido.</p>')}
+function settings(){return settingsView(state,{card:settingsGroup,btn,esc,money})+settingsGroup('Dados locais',btn('Exportar cópia JSON','backup')+btn('Importar cópia JSON','restore')+btn('Apagar dados','reset','danger')+'<p class="notice">Os dados ficam neste navegador. Não são sincronizados. Exporta regularmente uma cópia.</p>')+settingsGroup('Instalação','<h3>🍎 iPhone / iPad · Safari</h3><ol><li>Abre a app no Safari.</li><li>Toca em Partilhar e escolhe Adicionar ao ecrã principal.</li><li>Confirma em Adicionar.</li></ol><h3>🤖 Android · Chrome</h3><ol><li>Abre a app no Chrome.</li><li>Abre o menu ⋮ e escolhe Adicionar ao ecrã principal ou Instalar aplicação.</li><li>Confirma a instalação.</li></ol><p class="notice">O nome da opção pode variar conforme o navegador. Depois de instalada, abre a app pelo ícone no ecrã principal. A aplicação funciona offline após o primeiro carregamento bem-sucedido.</p>')}
 function insights(){let r=rows(mk());return monthBar()+card('Insights do horário',row('Horas registadas',totalHours(r).toFixed(1))+row('Turnos duplos',r.filter(([d,e])=>e.second).length))+card('Previsão do recibo',row('Estimativa parcial',money(estimate().net))+'<p class="notice">Análise descritiva local; não utiliza IA generativa nem reproduz todos os insights Swift.</p>')}
 const openSettings = new Set(['Perfil']);
 let renderedTab;
@@ -525,8 +560,22 @@ document.addEventListener('change',e=>{
   const form=e.target.form,privateMode=e.target.value==='privateSector';
   const index=form.querySelector('[data-public-index]');
   if(index){index.hidden=privateMode;index.querySelector('select').disabled=privateMode;}
+  const hours=form.querySelector('[data-private-hours]');
+  if(hours)hours.hidden=!privateMode;
+  const rate=form.querySelector('[data-computed-hourly]');
+  if(rate)rate.readOnly=privateMode;
   const rules=form.parentElement.querySelector('[data-main-majorations]');
   if(rules)rules.hidden=!privateMode;
+  updatePrivateHourlyRate(form);
+});
+function updatePrivateHourlyRate(form){
+  if(!form||form.elements.remunerationMode?.value!=='privateSector')return;
+  const base=Number(form.elements.base?.value)||0,weeklyHours=Number(form.elements.weeklyHours?.value)||0,rate=form.elements.baseRValue;
+  if(rate)rate.value=weeklyHours>0?(base*12/(weeklyHours*52)).toFixed(2):'0.00';
+}
+document.addEventListener('input',e=>{
+  if(!['base','weeklyHours'].includes(e.target.name)||!e.target.closest('[data-settings-form]'))return;
+  updatePrivateHourlyRate(e.target.form);
 });
 document.addEventListener('input',e=>{
   if(e.target.name!=='merchant')return;

@@ -5,7 +5,7 @@ export function settingsView(state, {card,btn,esc,money}) {
   if(!state.privateRules)state.privateRules=PrivateSupplementRuleStore.fallbackRules(new SalarySettings()).map((r,i)=>({...r,id:'private-'+i,start:String(r.startHour).padStart(2,'0')+':'+String(r.startMinute).padStart(2,'0'),end:String(r.endHour).padStart(2,'0')+':'+String(r.endMinute).padStart(2,'0')}));
   const groups={
     'Perfil':[['name','Nome'],['profession','Profissão',ProfessionCatalog.options.map(o=>o.title)],['mainHospitalName','Emprego principal']],
-    'Remuneração':[['remunerationMode','Tipo',['publicSector','privateSector']],...(ProfessionCatalog.option(s.profession).id==='nursing'?[['remunerationIndex','Índice remuneratório',RemunerationTable.map(o=>String(o.index))]]:[]),['base','Salário base mensal (€)','number'],['baseRValue','Valor base por hora (€)','number'],['irs','IRS (%)','number'],['extraIrs','IRS suplementar (%)','number'],['ss','Segurança Social (%)','number']],
+    'Remuneração':[['remunerationMode','Tipo',['publicSector','privateSector']],...(ProfessionCatalog.option(s.profession).id==='nursing'?[['remunerationIndex','Índice remuneratório',RemunerationTable.map(o=>String(o.index))]]:[]),['base','Salário base mensal (€)','number'],['weeklyHours','Horas semanais','number'],['baseRValue','Valor hora (€)','number'],['irs','IRS (%)','number'],['extraIrs','IRS suplementar (%)','number'],['ss','Segurança Social (%)','number']],
     'Alimentação e subsídios':[['includeMealAllowance','Subsídio de alimentação','boolean'],['meal','Alimentação diária (€)','number'],['mealAllowancePaymentMode','Pagamento',['cash','card']],['vac','Subsídio de férias',['não','duodécimos','integral']],['christmas','Subsídio de Natal',['não','duodécimos','integral']],['vacMonth','Mês de férias','month'],['christmasMonth','Mês de Natal','month']],
     'Período de cálculo':[['dayStart','Início diurno / fim noturno','time'],['dayEnd','Fim diurno / início noturno','time']],
     'Notificações':[['shiftNotificationsEnabled','Lembretes dos turnos','boolean'],['shiftNotificationLeadMinutes','Antecedência (minutos)',['15','30','60','120','240','1440']]]
@@ -14,6 +14,10 @@ export function settingsView(state, {card,btn,esc,money}) {
   const input=(key,label,type='text',value=s[key]??'')=>`<label>${esc(label)}${Array.isArray(type)?`<select name="${key}">${type.map(v=>`<option value="${esc(v)}" ${String(value)===v?'selected':''}>${esc(key==='remunerationIndex'?(v+' · '+money(RemunerationTable.find(o=>o.index===Number(v)).baseMonthlySalary)):labels[v]||v)}</option>`).join('')}</select>`:type==='boolean'?`<select name="${key}"><option value="true" ${value===true?'selected':''}>Sim</option><option value="false" ${value!==true?'selected':''}>Não</option></select>`:`<input name="${key}" type="${type==='month'?'number':type}" value="${esc(value)}" ${type==='month'?'min="1" max="12" step="1"':type==='number'?'min="0" step="any"':''}>`}</label>`;
   const salary=new SalarySettings();
   const values={...salary,shiftNotificationsEnabled:false,shiftNotificationLeadMinutes:60,...s,dayStart:s.dayStart||'07:00',dayEnd:s.dayEnd||'20:00'};
+  if(values.remunerationMode==='privateSector'){
+    const weeklyHours=Number(values.weeklyHours)||40;
+    values.baseRValue=weeklyHours>0?Number(values.base||0)*12/(weeklyHours*52):0;
+  }
   let html='<p class="notice">Configura o teu perfil e as regras usadas no recibo. Guarda cada secção após editar.</p>';
 
   const collections={workplaces:['Empregos adicionais','name'],rateRules:['Turnos','code'],premiums:['Escalões','title'],privateRules:['Regras de majoração','title'],otherDeductions:['Outros descontos','name'],monthlyIRSRates:['IRS por mês','period']};
@@ -27,7 +31,7 @@ export function settingsView(state, {card,btn,esc,money}) {
     const items=(state[key]||[]).filter(x=>workplaceID?x.workplaceID===workplaceID:key==='privateRules'?!x.workplaceID:true);
     return `<div class="settings-subsection"><div class="settings-section-heading">${heading?`<h3>${esc(title)} <small>(${items.length})</small></h3>`:'<span></span>'}<button type="button" class="emoji-action" data-act="config:${key}:new${workplaceID?':'+esc(workplaceID):''}" aria-label="Adicionar: ${esc(title)}" title="Adicionar: ${esc(title)}">➕</button></div>${items.map(x=>`<div class="settings-record">${btn((['premiums','privateRules'].includes(key)?esc(ruleSummary(key,x)):esc(x[label]||`${x.year||''}-${x.month||''}`)+`<small class="finance-meta">${esc(ruleSummary(key,x))}</small>`),`config:${key}:${x.id}`)}<small>${x.isEnabled===false?'Inativo':'›'}</small></div>`).join('')||'<p class="settings-empty">Sem registos. Usa ➕ para adicionar.</p>'}</div>`;
   };
-  for(const [title,fields] of Object.entries(groups)) html+=card(title,`<form data-settings-form><div class="settings-grid">${fields.map(([k,l,t])=>k==='remunerationIndex'?input(k,l,t,values[k]).replace('<label>',`<label data-public-index ${values.remunerationMode==='privateSector'?'hidden':''}>`).replace('<select ',`<select ${values.remunerationMode==='privateSector'?'disabled':''} `):input(k,l,t,values[k])).join('')}</div><button class="primary emoji-action" aria-label="Guardar ${esc(title.toLowerCase())}" title="Guardar">💾<span class="sr-only">Guardar ${title.toLowerCase()}</span></button></form>${title==='Remuneração'?`<div data-main-majorations ${values.remunerationMode==='privateSector'?'':'hidden'}>${renderCollection('privateRules',['Majorações do emprego principal','title'])}</div>`:''}`);
+  for(const [title,fields] of Object.entries(groups)) html+=card(title,`<form data-settings-form><div class="settings-grid">${fields.map(([k,l,t])=>{let rendered=input(k,l,t,values[k]);if(k==='remunerationIndex')rendered=rendered.replace('<label>',`<label data-public-index ${values.remunerationMode==='privateSector'?'hidden':''}>`).replace('<select ',`<select ${values.remunerationMode==='privateSector'?'disabled':''} `);if(k==='weeklyHours')rendered=rendered.replace('<label>',`<label data-private-hours ${values.remunerationMode==='privateSector'?'':'hidden'}>`);if(k==='baseRValue')rendered=rendered.replace('<label>',`<label data-hourly-rate>`).replace('<input ',`<input data-computed-hourly="true" ${values.remunerationMode==='privateSector'?'readonly':''} `);return rendered;}).join('')}</div><button class="primary emoji-action" aria-label="Guardar ${esc(title.toLowerCase())}" title="Guardar">💾<span class="sr-only">Guardar ${title.toLowerCase()}</span></button></form>${title==='Remuneração'?`<div data-main-majorations ${values.remunerationMode==='privateSector'?'':'hidden'}>${renderCollection('privateRules',['Majorações do emprego principal','title'])}</div>`:''}`);
   const groupedKeys=['rateRules','privateRules','premiums'];
   const workplaceGroups=(state.workplaces||[]).map(workplace=>`<div class="employment-group"><h3>💼 ${esc(workplace.name)} ${btn('✏️',`config:workplaces:${workplace.id}`)}</h3><p class="muted">IRS de acumulação: ${Number(workplace.secondIrs??state.settings.secondIrs??0)}%</p>${groupedKeys.map(key=>renderCollection(key,collections[key],workplace.id)).join('')}</div>`).join('');
 
@@ -49,6 +53,11 @@ export function saveSettings(state,form) {
     data.remunerationIndex=Number(data.remunerationIndex??state.settings.remunerationIndex??19);
     const option=RemunerationTable.find(o=>o.index===Number(data.remunerationIndex));
     if(option)Object.assign(data,{base:option.baseMonthlySalary,baseRValue:option.rValue});
+  }
+  if((data.remunerationMode??state.settings.remunerationMode??'publicSector')==='privateSector'){
+    const weeklyHours=Number(data.weeklyHours??state.settings.weeklyHours??40),base=Number(data.base??state.settings.base??0);
+    data.weeklyHours=weeklyHours;
+    data.baseRValue=weeklyHours>0?base*12/(weeklyHours*52):0;
   }
   Object.assign(state.settings,data);
 }
