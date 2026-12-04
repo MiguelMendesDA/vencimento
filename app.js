@@ -544,6 +544,15 @@ const openSettings = new Set(['Perfil']);
 let renderedTab;
 function render() {
   const main = $('main');
+  const avatar=$('profile-avatar'),photo=avatar.querySelector('img');
+  avatar.classList.toggle('has-photo',!!state.settings.photo);
+  photo.onerror=()=>{photo.onerror=null;photo.src='icon-192.png';avatar.classList.remove('has-photo');};
+  photo.src=state.settings.photo||'icon-192.png';
+  avatar.onclick=()=>{
+    tab=4;render();
+    const profile=main.querySelector('[data-group="Perfil"]');
+    if(profile){profile.open=true;openSettings.add('Perfil');profile.querySelector('summary').focus();profile.scrollIntoView({block:'center',behavior:'smooth'});}
+  };
   if (renderedTab === 4) {
     for (const group of main.querySelectorAll('details.settings-group')) {
       if (group.open) openSettings.add(group.dataset.group);

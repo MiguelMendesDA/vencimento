@@ -35,6 +35,8 @@ header {
   backdrop-filter: saturate(180%) blur(20px);
 }
 header img { width: 32px; height: 32px; border-radius: 9px; }
+#profile-avatar { width: 44px; height: 44px; flex-shrink: 0; padding: 4px; display: grid; place-items: center; border-radius: 50%; }
+#profile-avatar.has-photo img { width: 36px; height: 36px; object-fit: cover; border-radius: 50%; border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--accent); }
 header strong { flex: 1; letter-spacing: -.025em; }
 header button { color: var(--accent); background: transparent; }
 main {
