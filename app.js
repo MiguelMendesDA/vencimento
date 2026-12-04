@@ -26,6 +26,31 @@ const tabs=['Horário','Finanças','Recibo','SIADAP','Definições'],icons=['▦
 const buttonIcons={'Hoje':'📍','Alterar próximo recebimento':'📅','Editar rendimento':'✏️','Remover rendimento':'🗑️','Adicionar rendimento':'➕','Definir orçamento':'🎯','Categorias':'🏷️','Ajustes manuais':'🛠️','Exportar cópia JSON':'📤','Importar cópia JSON':'📥','Apagar dados':'🗑️','Gerir turnos':'🛠️','Feriados municipais':'📅','Exportar calendário':'📤','Autorizar notificações':'🔔','Exportar turnos com lembretes':'📤','Autorizar notificações':'🔔','+ Movimento':'➕','+ Objetivo':'🎯','+ Avaliação':'📝','+ Registar progressão':'📈','+ Registar turno':'➕'};
 const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`, card=(title,body)=>`<section><h2>${title}</h2>${body}</section>`, metric=(a,b)=>`<section><small>${a}</small><strong>${b}</strong></section>`, btn=(a,act,cls='')=>{const icon=buttonIcons[a]||(/^\+ /.test(a)?'➕':'');return `<button class="${cls}${icon?' emoji-action':''}" data-act="${esc(act)}"${icon?` aria-label="${esc(a)}" title="${esc(a)}"`:''}>${icon?`<span aria-hidden="true">${icon}</span><span class="sr-only">${a}</span>`:a}</button>`}, monthBar=()=>`<section class="month">${'<button data-act="prev" aria-label="Mês anterior" title="Mês anterior">‹</button>'}<strong aria-live="polite">${month.toLocaleDateString('pt-PT',{month:'long',year:'numeric'})}</strong>${btn('Hoje','today')}${'<button data-act="next" aria-label="Mês seguinte" title="Mês seguinte">›</button>'}</section>`;
 function field(name,label,type='text',value='',opts=[]){return {name,label,type,value,opts}}
+async function shareApp(copyOnly=false){
+  const status=$('share-app-status');
+  if(!status)return;
+  const url=new URL('./',window.location.href).href;
+  status.textContent='';
+  try{
+    if(!copyOnly&&typeof navigator.share==='function'){
+      await navigator.share({title:'Vencimento',text:'Organiza os teus turnos, recibos e finanças com a app Vencimento.',url});
+      status.textContent='Obrigado por partilhares a app! 💙';
+    }else{
+      await navigator.clipboard.writeText(url);
+      status.textContent='Link copiado! Obrigado por ajudares a divulgar a app. 💙';
+    }
+  }catch(error){
+    if(error.name==='AbortError')return;
+    status.textContent='Não foi possível concluir. Podes copiar este link: ';
+    const link=document.createElement('input');
+    link.type='url';link.readOnly=true;link.value=url;link.setAttribute('aria-label','Link da app para copiar');
+    status.append(link);link.focus();link.select();
+  }
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-act="share-app"], [data-act="copy-app-link"]');
+  if(button)void shareApp(button.dataset.act==='copy-app-link');
+});
 function editSiadapReview(id){
   const old=state.reviews.find(r=>r.id===id)||{};
   edit('Avaliação SIADAP',[

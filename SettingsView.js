@@ -42,6 +42,7 @@ export function settingsView(state, {card,btn,esc,money}) {
   html+=card('Horário',btn('Gerir turnos','shifts')+btn('Feriados municipais','holidays')+btn('Exportar calendário','ics'));
   html+=card('Avisos e calendário',btn('Autorizar notificações','notification-permission')+btn('Exportar turnos com lembretes','ics')+'<p class="notice">Os avisos do navegador funcionam com a app aberta. Para receber avisos com a app fechada, importa os turnos com lembretes no teu calendário. Depois de alterar o horário, volta a exportar.</p>');
   html+=card('Legal e suporte','<p><a href="https://vencimento.pt/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p><p><a href="https://vencimento.pt/ajuda.html" target="_blank" rel="noopener">Ajuda</a></p><p><a href="https://vencimento.pt/suporte.html" target="_blank" rel="noopener">Contactar suporte</a></p><small>Vencimento PWA · 1.4</small>');
+  html+=card('Partilhar a app','<p>Conheces alguém a quem esta app possa ser útil?</p><button type="button" class="primary" data-act="share-app">📤 Partilhar app</button><button type="button" data-act="copy-app-link">🔗 Copiar link</button><p id="share-app-status" class="notice" role="status" aria-live="polite"></p>');
   return html;
 }
 
