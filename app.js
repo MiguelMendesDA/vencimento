@@ -1,4 +1,9 @@
 'use strict';
+import {editPrevention} from './PreventionSettings.js';
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-prevention]');
+  if(button)editPrevention(state,button.dataset.prevention,{edit,field});
+});
 import {cycle as siadapCycle, reviewPoints} from './SiadapRules.js';
 import { settingsView, saveSettings, editConfiguration } from './SettingsView.js';
 import { ShiftType, ShiftEntry, SalarySettings } from './VencimentoModels.js';
