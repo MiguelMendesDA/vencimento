@@ -30,20 +30,22 @@ async function shareApp(copyOnly=false){
   const status=$('share-app-status');
   if(!status)return;
   const url=new URL('./',window.location.href).href;
+  const message='Organiza os teus turnos, recibos e finanças com a app Vencimento.\n\n📲 Para instalar no iPhone ou Android, abre o link e vai a Definições → Instalação. Aí encontras as instruções passo a passo.';
+  const shareText=message+'\n\n'+url;
   status.textContent='';
   try{
     if(!copyOnly&&typeof navigator.share==='function'){
-      await navigator.share({title:'Vencimento',text:'Organiza os teus turnos, recibos e finanças com a app Vencimento.',url});
+      await navigator.share({title:'Vencimento',text:message,url});
       status.textContent='Obrigado por partilhares a app! 💙';
     }else{
-      await navigator.clipboard.writeText(url);
-      status.textContent='Link copiado! Obrigado por ajudares a divulgar a app. 💙';
+      await navigator.clipboard.writeText(copyOnly?url:shareText);
+      status.textContent=(copyOnly?'Link copiado!':'Mensagem e link copiados!')+' Obrigado por ajudares a divulgar a app. 💙';
     }
   }catch(error){
     if(error.name==='AbortError')return;
-    status.textContent='Não foi possível concluir. Podes copiar este link: ';
-    const link=document.createElement('input');
-    link.type='url';link.readOnly=true;link.value=url;link.setAttribute('aria-label','Link da app para copiar');
+    status.textContent='Não foi possível concluir. Podes copiar abaixo: ';
+    const link=document.createElement('textarea');
+    link.readOnly=true;link.value=copyOnly?url:shareText;link.setAttribute('aria-label','Conteúdo para partilhar');
     status.append(link);link.focus();link.select();
   }
 }
@@ -99,6 +101,15 @@ function edit(title,fields,callback){
     $('modal').close();
     save(typeof result==='string'?result:undefined);
   };
+  const activityAmount=form.elements.income;
+  if(activityAmount){
+    activityAmount.min='0';activityAmount.step='0.01';
+    const help=document.createElement('small');
+    help.id='activity-income-help';
+    help.textContent='Ex.: formação paga pelo hospital. Indica o valor bruto desta atividade, que será incluído no recibo. O valor pode variar em cada dia e não depende da sigla do turno.';
+    activityAmount.setAttribute('aria-describedby',help.id);
+    activityAmount.after(help);
+  }
   form.onsubmit=e=>{
     e.preventDefault();
     const data=Object.fromEntries(new FormData(form));
@@ -524,7 +535,7 @@ function stats(){let r=rows(mk()),h=totalHours(r);return monthBar()+`<div class=
 function points(r){return reviewPoints(r)}
 function siadap(){let earned=state.reviews.reduce((a,r)=>a+points(r),0),used=state.usage.reduce((a,r)=>a+n(r.points),0);return `<div class="metrics">${metric('Ganhos',earned)}${metric('Usados',used)}${metric('Saldo',earned-used)}</div>`+card('Avaliação',btn('+ Avaliação','review:new','primary')+[...state.reviews].sort((a,b)=>b.year-a.year).map(r=>row(btn(esc(siadapCycle(r.year).label)+' · '+esc(r.classification),'review:'+r.id),points(r)+' pts')).join(''))+card('Progressão',btn('+ Registar progressão','usage:new')+state.usage.map(r=>row(btn(esc(r.year),'usage:'+r.id),'-'+esc(r.points)+' pts')).join('')+'<p class="notice">Meta de referência: 8 pontos. Confirma a menção homologada e as condições administrativas.</p>')}
 function settingsGroup(title, body) {
-  const info={Perfil:['👤','Identificação e profissão'],Remuneração:['💶','Salário base e taxas'],'Alimentação e subsídios':['🍽️','Valores diários e subsídios'],'Período de cálculo':['🕒','Limites do período diurno'],Notificações:['🔔','Antecedência dos lembretes'],Acumulação:['💼','Empregos, turnos e regras'],'Outros descontos':['🧾','Valores fixos ou percentagens'],'IRS por mês':['📆','Taxas específicas por mês'],'Foto de perfil':['📷','Personaliza o teu perfil'],Horário:['📅','Turnos e feriados'],'Avisos e calendário':['🔔','Permissões e exportação'],'Legal e suporte':['💬','Privacidade e ajuda'],'Dados locais':['💾','Cópias de segurança e reposição'],Instalação:['📱','Acesso pelo ecrã principal']}[title]||['⚙️',''];
+  const info={Perfil:['👤','Identificação e profissão'],Remuneração:['💶','Salário base e taxas'],'Alimentação e subsídios':['🍽️','Valores diários e subsídios'],'Período de cálculo':['🕒','Limites do período diurno'],Notificações:['🔔','Antecedência dos lembretes'],Acumulação:['💼','Empregos, turnos e regras'],'Outros descontos':['🧾','Valores fixos ou percentagens'],'IRS por mês':['📆','Taxas específicas por mês'],'Foto de perfil':['📷','Personaliza o teu perfil'],Horário:['📅','Gestão de turnos e feriados municipais'],'Avisos e calendário':['🔔','Permissões e exportação'],'Legal e suporte':['💬','Privacidade e ajuda'],'Dados locais':['💾','Cópias de segurança e reposição'],Instalação:['📱','Acesso pelo ecrã principal']}[title]||['⚙️',''];
   return `<details class="settings-group" data-group="${esc(title)}"><summary><span class="settings-symbol" aria-hidden="true">${info[0]}</span><span class="settings-heading"><strong>${esc(title)}</strong><small>${info[1]}</small></span></summary><div class="settings-body">${body}</div></details>`;
 }
 function settings(){return settingsView(state,{card:settingsGroup,btn,esc,money})+settingsGroup('Dados locais',btn('Exportar cópia JSON','backup')+btn('Importar cópia JSON','restore')+btn('Apagar dados','reset','danger')+'<p class="notice">Os dados ficam neste navegador. Não são sincronizados. Exporta regularmente uma cópia.</p>')+settingsGroup('Instalação','<h3>🍎 iPhone / iPad · Safari</h3><ol><li>Abre a app no Safari.</li><li>Toca em Partilhar e escolhe Adicionar ao ecrã principal.</li><li>Confirma em Adicionar.</li></ol><h3>🤖 Android · Chrome</h3><ol><li>Abre a app no Chrome.</li><li>Abre o menu ⋮ e escolhe Adicionar ao ecrã principal ou Instalar aplicação.</li><li>Confirma a instalação.</li></ol><p class="notice">O nome da opção pode variar conforme o navegador. Depois de instalada, abre a app pelo ícone no ecrã principal. A aplicação funciona offline após o primeiro carregamento bem-sucedido.</p>')}
