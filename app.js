@@ -1,4 +1,5 @@
 import { youngWithholding } from './IRSJovem.js';
+import { analyticsView } from './ShiftAnalytics.js';
 'use strict';
 import {editPrevention} from './PreventionSettings.js';
 document.addEventListener('click',event=>{
@@ -545,7 +546,7 @@ function settingsGroup(title, body) {
   return `<details class="settings-group" data-group="${esc(title)}"><summary><span class="settings-symbol" aria-hidden="true">${info[0]}</span><span class="settings-heading"><strong>${esc(title)}</strong><small>${info[1]}</small></span></summary><div class="settings-body">${body}</div></details>`;
 }
 function settings(){return settingsView(state,{card:settingsGroup,btn,esc,money})+settingsGroup('Dados',btn('Exportar cópia JSON','backup')+btn('Importar cópia JSON','restore')+btn('Apagar dados','reset','danger')+'<p class="notice">Os dados ficam neste navegador. Não são sincronizados. Exporta regularmente uma cópia.</p>')+settingsGroup('Instalação','<h3>🍎 iPhone / iPad · Safari</h3><ol><li>Abre a app no Safari.</li><li>Toca em Partilhar e escolhe Adicionar ao ecrã principal.</li><li>Confirma em Adicionar.</li></ol><h3>🤖 Android · Chrome</h3><ol><li>Abre a app no Chrome.</li><li>Abre o menu ⋮ e escolhe Adicionar ao ecrã principal ou Instalar aplicação.</li><li>Confirma a instalação.</li></ol><p class="notice">O nome da opção pode variar conforme o navegador. Depois de instalada, abre a app pelo ícone no ecrã principal. A aplicação funciona offline após o primeiro carregamento bem-sucedido.</p>')+settingsGroup('Partilhar','<p>Conheces alguém a quem esta app possa ser útil?</p><button type="button" class="primary" data-act="share-app">📤 Partilhar app</button><button type="button" data-act="copy-app-link">🔗 Copiar link</button><p id="share-app-status" class="notice" role="status" aria-live="polite"></p>')+settingsGroup('Legal e suporte','<p><a href="https://vencimento.pt/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p><p><a href="https://vencimento.pt/suporte.html" target="_blank" rel="noopener">Contactar suporte</a></p><small>Vencimento PWA · 1.4</small>')}
-function insights(){let r=rows(mk());return monthBar()+card('Insights do horário',row('Horas registadas',totalHours(r).toFixed(1))+row('Turnos duplos',r.filter(([d,e])=>e.second).length))+card('Previsão do recibo',row('Estimativa parcial',money(estimate().net))+'<p class="notice">Análise descritiva local; não utiliza IA generativa nem reproduz todos os insights Swift.</p>')}
+function insights(){return monthBar()+analyticsView(state,month,{esc,card,metric,row})}
 const openSettings = new Set(['Perfil']);
 let renderedTab;
 function render() {
@@ -570,7 +571,7 @@ function render() {
     selectedDays.clear();
     selectingDays = false;
   }
-  const title = tabs[tab] || (tab === 5 ? 'Estatística' : 'Resumo');
+  const title = tabs[tab] || (tab === 5 ? 'Estatística' : 'Análise dos turnos');
   $('tabs').innerHTML = tabs.map((label, index) =>
     `<button data-act="tab:${index}" ${tab===index?'class="active" aria-current="page"':''}><span aria-hidden="true">${icons[index]}</span>${label}</button>`
   ).join('');
