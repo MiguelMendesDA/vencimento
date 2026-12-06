@@ -94,6 +94,25 @@ document.addEventListener('click',event=>{
   event.preventDefault();event.stopImmediatePropagation();editSiadapReview(button.dataset.act.split(':')[1]);
 },true);
 
+function showMunicipalHolidayEditor(){
+  edit('Feriados municipais',[field('date','Dia (MM-DD)','text',''),field('title','Nome do feriado','text',''),field('action','Ação','select','Adicionar',['Adicionar','Remover'])],value=>{
+    if(!/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(value.date)){alert('Formato MM-DD.');return false;}
+    state.holidays=state.holidays.filter(item=>item.date!==value.date);
+    if(value.action==='Adicionar')state.holidays.push({date:value.date,title:String(value.title||'').trim()});
+    return 'Feriados municipais atualizados';
+  });
+  const rows=(state.holidays||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(item=>{const [month,day]=String(item.date||'').split('-');return `<div class="settings-record"><span>📍 ${esc(day||'—')}-${esc(month||'—')}${item.title?` · ${esc(item.title)}`:''}</span></div>`;}).join('');
+  const list=document.createElement('div');
+  list.className='settings-subsection municipal-holiday-list';
+  list.innerHTML=`<h3>Feriados inseridos <small>(${(state.holidays||[]).length})</small></h3>${rows||'<p class="settings-empty">Ainda não adicionaste feriados municipais.</p>'}`;
+  $('fields').append(list);
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-act="holidays"]');
+  if(!button)return;
+  event.preventDefault();event.stopImmediatePropagation();showMunicipalHolidayEditor();
+},true);
+
 // The receipt amounts are calculated from the analysis month (the previous month).
 // Keep the hour labels on the same scope so older entries cannot inflate the display.
 function receiptDisplayHours(receiptMonth){
