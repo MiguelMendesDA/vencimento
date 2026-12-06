@@ -38,4 +38,5 @@ try {
  assert.equal(state.settings.irsYoungByYear[2026].enabled,false);
 }finally{globalThis.FormData=NativeFormData;}
 assert.match(youngSettings({},String,String),/Guardar IRS Jovem 2026/);
+assert.doesNotMatch(youngSettings({},String,String),/IRS Jovem 2025/);
 console.log('PASS: IRS Jovem, escalões, limite, subsídios, taxas mensais, segurança social, gravação por ano e compatibilidade.');

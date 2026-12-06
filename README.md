@@ -24,7 +24,7 @@ Para instalar no iPhone, publicar os ficheiros estáticos num alojamento HTTPS e
 - Verificação: executar `node tests/calculations.mjs`. Fluxos de gravação, navegação móvel e acumulação testados em Chrome. Safari/iPhone e equivalência integral ao Xcode ainda não verificados.
 
 ## IRS Jovem na estimativa mensal
-Em Definições → IRS e taxas, o IRS Jovem pode ser ativado separadamente para 2025 e 2026, indicando o ano de rendimentos elegíveis (1–10). Por defeito está desligado; não é aplicado a anos sem configuração ou ainda não suportados. As cópias JSON incluem a configuração.
+Em Definições → IRS e taxas, o IRS Jovem pode ser ativado para o ano fiscal atual, indicando o ano de rendimentos elegíveis (1–10). Por defeito está desligado; não é aplicado a anos sem configuração ou ainda não suportados. As cópias JSON incluem a configuração.
 
 Usa as taxas efetivas **antes** do benefício, incluindo as substituições por mês: a app não consulta tabelas nem determina elegibilidade. O emprego principal partilha o limite mensal entre remuneração base e rendimentos suplementares proporcionalmente; os subsídios são tratados separadamente, com limite proporcional nos duodécimos. Ajustes manuais de suplementos/horas extra também entram nesse limite. A acumulação conserva as suas taxas e a Segurança Social não é reduzida. Não é um apuramento anual nem um controlo do limite global entre empregadores.
 

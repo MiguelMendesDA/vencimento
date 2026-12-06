@@ -27,17 +27,18 @@ export function youngWithholding({salary, fiscalYear, base = 0, supplemental = 0
   };
 }
 export function youngSettings(settings, esc, money) {
+  const year = new Date().getFullYear();
+  const ias = IRS_JOVEM_IAS[year];
+  if (!ias) return '<div class="settings-subsection"><h3>IRS Jovem</h3><p class="notice">As regras do IRS Jovem para este ano ainda não estão disponíveis na app.</p></div>';
+  const config = settings.irsYoungByYear?.[year] || {};
   return `<div class="settings-subsection"><h3>IRS Jovem · emprego principal</h3>
     <p class="notice">Ativa apenas se reúnes as condições e a entidade empregadora aplica o benefício. Indica as taxas efetivas de IRS antes do benefício, não as taxas marginais nem taxas já reduzidas. A app não escolhe a taxa nas tabelas oficiais.</p>
-    ${Object.entries(IRS_JOVEM_IAS).reverse().map(([year, ias]) => {
-      const config = settings.irsYoungByYear?.[year] || {};
-      return `<details ${Number(year) === new Date().getFullYear() ? 'open' : ''}><summary>IRS Jovem ${year}${config.enabled === true ? ' · ativo' : ''}</summary>
+    <details open><summary>IRS Jovem ${year}${config.enabled === true ? ' · ativo' : ''}</summary>
       <form data-settings-form data-irs-young-year="${year}"><div class="settings-grid">
       <label>Aplicar na retenção mensal<select name="enabled"><option value="false" ${config.enabled !== true ? 'selected' : ''}>Não</option><option value="true" ${config.enabled === true ? 'selected' : ''}>Sim</option></select></label>
       <label>Ano de rendimentos elegíveis<select name="eligibleYear">${Array.from({length:10}, (_,i) => i+1).map(y => `<option value="${y}" ${Number(config.eligibleYear || 1) === y ? 'selected' : ''}>${y}.º ano · ${exemptionPercent(y)}% de isenção</option>`).join('')}</select></label></div>
       <p class="notice">Limite anual de isenção: ${money(55 * ias)}. Limite mensal: ${money(55 * ias / 14)}. Não contes anos sem rendimentos ou como dependente. Confirma o enquadramento até aos 35 anos.</p>
-      <button class="primary" type="submit">Guardar IRS Jovem ${esc(year)}</button></form></details>`;
-    }).join('')}
-    <p class="notice">A configuração é independente por ano. Outros anos mantêm a retenção habitual até serem suportados. A acumulação mantém as taxas próprias; esta estimativa não apura o IRS anual nem verifica a elegibilidade. A Segurança Social mantém-se.</p>
+      <button class="primary" type="submit">Guardar IRS Jovem ${esc(year)}</button></form></details>
+    <p class="notice">A configuração aplica-se ao ano atual. A acumulação mantém as taxas próprias; esta estimativa não apura o IRS anual nem verifica a elegibilidade. A Segurança Social mantém-se.</p>
     <p><a href="https://info.portaldasfinancas.gov.pt/pt/apoio_contribuinte/Folhetos_informativos/Documents/Folheto_IRS_jovem_2025.pdf" target="_blank" rel="noopener">Consultar o guia da Autoridade Tributária</a></p></div>`;
 }
