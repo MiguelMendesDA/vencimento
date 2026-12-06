@@ -22,3 +22,10 @@ Para instalar no iPhone, publicar os ficheiros estáticos num alojamento HTTPS e
 - Não é uma réplica visual pixel a pixel. Usa CSS nativo, JavaScript sem framework e localStorage para simplificar esta primeira entrega.
 - Notificações: avisos com a app aberta, mediante permissão; para a app fechada, exportação ICS com VALARM para o calendário. Notificações push agendadas sem a app aberta exigem um serviço de agendamento externo, não incluído no alojamento estático.
 - Verificação: executar `node tests/calculations.mjs`. Fluxos de gravação, navegação móvel e acumulação testados em Chrome. Safari/iPhone e equivalência integral ao Xcode ainda não verificados.
+
+## IRS Jovem na estimativa mensal
+Em Definições → IRS e taxas, o IRS Jovem pode ser ativado separadamente para 2025 e 2026, indicando o ano de rendimentos elegíveis (1–10). Por defeito está desligado; não é aplicado a anos sem configuração ou ainda não suportados. As cópias JSON incluem a configuração.
+
+Usa as taxas efetivas **antes** do benefício, incluindo as substituições por mês: a app não consulta tabelas nem determina elegibilidade. O emprego principal partilha o limite mensal entre remuneração base e rendimentos suplementares proporcionalmente; os subsídios são tratados separadamente, com limite proporcional nos duodécimos. Ajustes manuais de suplementos/horas extra também entram nesse limite. A acumulação conserva as suas taxas e a Segurança Social não é reduzida. Não é um apuramento anual nem um controlo do limite global entre empregadores.
+
+Fontes: [CIRS 99.º-F](https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/Pages/irs99f.aspx), [guia AT IRS Jovem](https://info.portaldasfinancas.gov.pt/pt/apoio_contribuinte/Folhetos_informativos/Documents/Folheto_IRS_jovem_2025.pdf), [IAS 2026 — Portaria 480-A/2025/1](https://diariodarepublica.pt/dr/detalhe/portaria/480-a-2025-993056222). Verificar com `node tests/irs-jovem.mjs`.

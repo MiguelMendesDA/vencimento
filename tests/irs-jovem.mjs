@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {exemptionPercent, youngWithholding, youngSettings} from '../IRSJovem.js';
+import {PayslipMonthlyEstimator as E} from '../PayslipMonthlyEstimate.js';
+import {SalarySettings} from '../VencimentoModels.js';
+import {saveSettings} from '../SettingsView.js';
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
+assert.deepEqual(Array.from({length:10},(_,i)=>exemptionPercent(i+1)),[100,75,75,75,50,50,50,25,25,25]);
+for(const y of [0,11,1.5,NaN])assert.equal(exemptionPercent(y),0);
+const config=(eligibleYear=2)=>({irsYoungByYear:{2026:{enabled:true,eligibleYear}}});
+const estimate=(salary={},extra={})=>E.estimate({payslipMonth:new Date(2026,0,1),salary:new SalarySettings({baseMonthlySalary:1800,irsRatePercent:20,socialSecurityRatePercent:11,...salary}),...extra});
+const old=estimate(), young=estimate(config());
+near(young.irsDeduction,90);near(young.socialSecurityDeduction,old.socialSecurityDeduction);
+near(young.netPay-old.netPay,270);
+near(estimate(config(1)).irsDeduction,0);
+near(estimate(config(5)).irsDeduction,180);
+near(estimate(config(8)).irsDeduction,270);
+near(estimate({...config(),irsYoungByYear:{2026:{enabled:false,eligibleYear:2}}}).irsDeduction,old.irsDeduction);
+assert.equal(estimate(config(),{payslipMonth:new Date(2027,0,1)}).irsYoung,null);
+const cap=55*537.13/14;
+near(estimate({...config(),baseMonthlySalary:4000}).irsDeduction,(4000-cap)*.2);
+const monthly=estimate(config(),{monthlyIRSRates:[{year:2026,month:1,irsRatePercent:10}]});near(monthly.irsDeduction,45);
+const calc=(extra={})=>youngWithholding({salary:config(),fiscalYear:2026,base:1800,mainRate:20,supplementalRate:10,...extra});
+const extras=calc({base:3000,supplemental:1000});near(extras.exemptAmount,cap);near(extras.main+extras.supplemental,(1-cap/4000)*700);
+const integral=calc({vacation:1800,christmas:1800,salary:{...config(),subsidyPaymentMode:'integral'}});
+near(integral.main,270);near(integral.exemptAmount,4050);
+const duodecimos=calc({base:4000,vacation:4000/12,christmas:4000/12});
+near(duodecimos.exemptAmount,cap+2*cap/12);
+assert.equal(calc({salary:{irsYoungByYear:{2026:{enabled:true,eligibleYear:11}}}}),null);
+// Configuração por ano não altera as taxas originais nem apaga o outro ano.
+const NativeFormData=globalThis.FormData;
+globalThis.FormData=class {constructor(form){return new Map(Object.entries(form.values));}};
+try {
+ const state={settings:{irs:20,irsYoungByYear:{2025:{enabled:true,eligibleYear:1}}}};
+ saveSettings(state,{dataset:{irsYoungYear:'2026'},values:{enabled:'true',eligibleYear:'2'}});
+ assert.equal(state.settings.irs,20);assert.equal(state.settings.irsYoungByYear[2025].eligibleYear,1);
+ assert.deepEqual(state.settings.irsYoungByYear[2026],{enabled:true,eligibleYear:2});
+ saveSettings(state,{dataset:{irsYoungYear:'2026'},values:{enabled:'false',eligibleYear:'2'}});
+ assert.equal(state.settings.irsYoungByYear[2026].enabled,false);
+}finally{globalThis.FormData=NativeFormData;}
+assert.match(youngSettings({},String,String),/Guardar IRS Jovem 2026/);
+console.log('PASS: IRS Jovem, escalões, limite, subsídios, taxas mensais, segurança social, gravação por ano e compatibilidade.');
