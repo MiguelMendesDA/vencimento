@@ -31,7 +31,7 @@ let state=defaults();try{const raw=localStorage.getItem('vencimento-v1') ?? loca
   }};const mk=()=>dateKey(month).slice(0,7),prev=()=>dateKey(new Date(month.getFullYear(),month.getMonth()-1,1)).slice(0,7), rows=(key)=>Object.entries(state.entries).filter(([d])=>d.startsWith(key)), shift=c=>state.shifts.find(s=>s.code===c), hours=s=>{if(!s||['F','FER','FAL'].includes(s.code))return 0;let a=s.start.split(':').map(Number),b=s.end.split(':').map(Number);return ((b[0]*60+b[1]-a[0]*60-a[1]+1440)%1440)/60}, entryHours=e=>hours(shift(e.code))+hours(shift(e.second)), totalHours=r=>r.reduce((a,[d,e])=>a+entryHours(e),0);
 const tabs=['Horário','Finanças','Recibo','SIADAP','Definições'],icons=['▦','▤','€','☑','⚙'];
 const buttonIcons={'Hoje':'📍','Alterar próximo recebimento':'📅','Editar rendimento':'✏️','Remover rendimento':'🗑️','Adicionar rendimento':'➕','Definir orçamento':'🎯','Categorias':'🏷️','Ajustes manuais':'🛠️','Exportar cópia JSON':'📤','Importar cópia JSON':'📥','Apagar dados':'🗑️','Gerir turnos':'🛠️','Feriados municipais':'📅','Exportar calendário':'📤','Autorizar notificações':'🔔','Exportar turnos com lembretes':'📤','Autorizar notificações':'🔔','+ Movimento':'➕','+ Objetivo':'🎯','+ Avaliação':'📝','+ Registar progressão':'📈','+ Registar turno':'➕'};
-const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`, card=(title,body)=>`<section><h2>${title}</h2>${body}</section>`, metric=(a,b)=>`<section><small>${a}</small><strong>${b}</strong></section>`, btn=(a,act,cls='')=>{const icon=buttonIcons[a]||(/^\+ /.test(a)?'➕':'');return `<button class="${cls}${icon?' emoji-action':''}" data-act="${esc(act)}"${icon?` aria-label="${esc(a)}" title="${esc(a)}"`:''}>${icon?`<span aria-hidden="true">${icon}</span><span class="sr-only">${a}</span>`:a}</button>`}, monthBar=()=>`<section class="month">${'<button data-act="prev" aria-label="Mês anterior" title="Mês anterior">‹</button>'}<strong aria-live="polite">${month.toLocaleDateString('pt-PT',{month:'long',year:'numeric'})}</strong>${btn('Hoje','today')}${'<button data-act="next" aria-label="Mês seguinte" title="Mês seguinte">›</button>'}</section>`;
+const monthYearLabel=date=>{const value=date.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});return value.charAt(0).toUpperCase()+value.slice(1).replace(/\bde\b/gi,'de');}, row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`, card=(title,body)=>`<section><h2>${title}</h2>${body}</section>`, metric=(a,b)=>`<section><small>${a}</small><strong>${b}</strong></section>`, btn=(a,act,cls='')=>{const icon=buttonIcons[a]||(/^\+ /.test(a)?'➕':'');return `<button class="${cls}${icon?' emoji-action':''}" data-act="${esc(act)}"${icon?` aria-label="${esc(a)}" title="${esc(a)}"`:''}>${icon?`<span aria-hidden="true">${icon}</span><span class="sr-only">${a}</span>`:a}</button>`}, monthBar=()=>`<section class="month">${'<button data-act="prev" aria-label="Mês anterior" title="Mês anterior">‹</button>'}<strong aria-live="polite">${monthYearLabel(month)}</strong>${btn('Hoje','today')}${'<button data-act="next" aria-label="Mês seguinte" title="Mês seguinte">›</button>'}</section>`;
 function field(name,label,type='text',value='',opts=[]){return {name,label,type,value,opts}}
 async function shareApp(copyOnly=false){
   const status=$('share-app-status');
@@ -93,6 +93,37 @@ document.addEventListener('click',event=>{
   if(!button)return;
   event.preventDefault();event.stopImmediatePropagation();editSiadapReview(button.dataset.act.split(':')[1]);
 },true);
+
+// The receipt amounts are calculated from the analysis month (the previous month).
+// Keep the hour labels on the same scope so older entries cannot inflate the display.
+function receiptDisplayHours(receiptMonth){
+  const analysisMonth=new Date(receiptMonth.getFullYear(),receiptMonth.getMonth()-1,1);
+  const analysisKey=dateKey(analysisMonth).slice(0,7);
+  const shifts=state.shifts.map(x=>{const [sh,sm]=(x.start||'00:00').split(':').map(Number),[eh,em]=(x.end||'00:00').split(':').map(Number);return new ShiftType({code:x.code,name:x.name,startHour:sh,startMinute:sm,endHour:eh,endMinute:em,colorHex:x.color,isDayOff:['F','FER','FAL'].includes(x.code),isPaid:!['FER','FAL'].includes(x.code),absenceKind:x.code==='FAL'?'absence':x.code==='FER'?'vacation':''})});
+  const entries=Object.entries(state.entries).filter(([date])=>date.startsWith(analysisKey+'-')).map(([date,e])=>new ShiftEntry({date:new Date(date+'T00:00:00'),extraShiftSlot:e.extraShiftSlot||'',shiftTypeCode:e.code||'',secondShiftTypeCode:e.second||'',overtimeWeeklyRest:e.weeklyRest===true||e.weeklyRest==='Sim'}));
+  const s=state.settings;
+  const salary=new SalarySettings({...s,dayPeriodStartHour:Number((s.dayStart||'07:00').split(':')[0]),dayPeriodStartMinute:Number((s.dayStart||'07:00').split(':')[1]),dayPeriodEndHour:Number((s.dayEnd||'20:00').split(':')[0]),dayPeriodEndMinute:Number((s.dayEnd||'20:00').split(':')[1]),privateSupplementRulesData:state.privateRules?JSON.stringify(state.privateRules.filter(r=>!r.workplaceID)):''});
+  const municipal=state.holidays.map(x=>{const [m,d]=x.date.split('-');return new MunicipalHoliday({month:+m,day:+d})});
+  return {supplementHours:SupplementCalculator.supplementHoursBreakdown(entries,shifts,salary,municipal),overtimeHours:SupplementCalculator.overtimeHoursBreakdown(entries,shifts,salary,municipal)};
+}
+function extraShiftAmount(date,entry){
+  const shifts=state.shifts.map(x=>{const [sh,sm]=(x.start||'00:00').split(':').map(Number),[eh,em]=(x.end||'00:00').split(':').map(Number);return new ShiftType({code:x.code,name:x.name,startHour:sh,startMinute:sm,endHour:eh,endMinute:em,colorHex:x.color,isDayOff:['F','FER','FAL'].includes(x.code),isPaid:!['FER','FAL'].includes(x.code),absenceKind:x.code==='FAL'?'absence':x.code==='FER'?'vacation':''})});
+  const s=state.settings;
+  const salary=new SalarySettings({...s,dayPeriodStartHour:Number((s.dayStart||'07:00').split(':')[0]),dayPeriodStartMinute:Number((s.dayStart||'07:00').split(':')[1]),dayPeriodEndHour:Number((s.dayEnd||'20:00').split(':')[0]),dayPeriodEndMinute:Number((s.dayEnd||'20:00').split(':')[1]),baseMonthlySalary:n(s.base),baseRValue:s.baseRValue==null?n(s.base)/140:n(s.baseRValue),privateSupplementRulesData:state.privateRules?JSON.stringify(state.privateRules.filter(r=>!r.workplaceID)):''});
+  const municipal=state.holidays.map(x=>{const [m,d]=x.date.split('-');return new MunicipalHoliday({month:+m,day:+d})});
+  const shiftEntry=new ShiftEntry({date:new Date(date+'T00:00:00'),extraShiftSlot:entry.extraShiftSlot||'',shiftTypeCode:entry.code||'',secondShiftTypeCode:entry.second||'',overtimeWeeklyRest:entry.weeklyRest===true||entry.weeklyRest==='Sim'});
+  return SupplementCalculator.overtimeDetailedBreakdown([shiftEntry],shifts,salary,municipal).total;
+}
+function shiftSupplementAmount(date,entry){
+  const shifts=state.shifts.map(x=>{const [sh,sm]=(x.start||'00:00').split(':').map(Number),[eh,em]=(x.end||'00:00').split(':').map(Number);return new ShiftType({code:x.code,name:x.name,startHour:sh,startMinute:sm,endHour:eh,endMinute:em,colorHex:x.color,isDayOff:['F','FER','FAL'].includes(x.code),isPaid:!['F','FER','FAL'].includes(x.code),absenceKind:x.code==='FAL'?'absence':x.code==='FER'?'vacation':''})});
+  const s=state.settings;
+  const salary=new SalarySettings({...s,dayPeriodStartHour:Number((s.dayStart||'07:00').split(':')[0]),dayPeriodStartMinute:Number((s.dayStart||'07:00').split(':')[1]),dayPeriodEndHour:Number((s.dayEnd||'20:00').split(':')[0]),dayPeriodEndMinute:Number((s.dayEnd||'20:00').split(':')[1]),baseMonthlySalary:n(s.base),baseRValue:s.baseRValue==null?n(s.base)/140:n(s.baseRValue),privateSupplementRulesData:state.privateRules?JSON.stringify(state.privateRules.filter(r=>!r.workplaceID)):''});
+  const municipal=state.holidays.map(x=>{const [m,d]=x.date.split('-');return new MunicipalHoliday({month:+m,day:+d})});
+  const shiftEntry=new ShiftEntry({date:new Date(date+'T00:00:00'),extraShiftSlot:entry.extraShiftSlot||'',shiftTypeCode:entry.code||'',secondShiftTypeCode:entry.second||'',overtimeWeeklyRest:entry.weeklyRest===true||entry.weeklyRest==='Sim'});
+  return SupplementCalculator.supplementPayBreakdown([shiftEntry],shifts,salary,municipal).total;
+}
+const estimateBeforeReceiptHoursFix=estimate;
+estimate=function(receiptMonth=month){const result=estimateBeforeReceiptHoursFix(receiptMonth);return {...result,...receiptDisplayHours(new Date(receiptMonth))};};
 function edit(title,fields,callback){
   $('fields').oninput=null;$('fields').onchange=null;
   const form=$('form'),actions=form.querySelector('.actions');
@@ -263,7 +294,10 @@ function monthlyShiftRow(date, entry) {
   const label = new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'});
   const codes = [entry.code, entry.second].filter(Boolean).join(' + ') || 'Atividade extra';
   const isExtra=Boolean(entry.extraShiftSlot);
-  return `<div class="swipe-row${isExtra?' is-extra':''}" data-swipe-row><div class="swipe-delete">${btn('<svg class="trash-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg><span class="sr-only">Apagar</span>','delete-month-shift:'+date,'danger')}</div><div class="swipe-content">${row(btn(esc(label)+' · '+esc(codes)+(isExtra?'<span class="extra-badge">EXTRA</span>':''),'day:'+date),entryHours(entry)+' h')}</div></div>`;
+  const extraValue=isExtra?extraShiftAmount(date,entry):0;
+  const supplementValue=shiftSupplementAmount(date,entry);
+  const hoursLabel=`${entryHours(entry)} h${isExtra?`<small class="extra-earnings">Extra · +${money(extraValue)}</small>`:''}${supplementValue>0?`<small class="supplement-earnings">Suplementos · +${money(supplementValue)}</small>`:''}`;
+  return `<div class="swipe-row${isExtra?' is-extra':''}" data-swipe-row><div class="swipe-delete">${btn('<svg class="trash-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg><span class="sr-only">Apagar</span>','delete-month-shift:'+date,'danger')}</div><div class="swipe-content">${row(btn(esc(label)+' · '+esc(codes)+(isExtra?'<span class="extra-badge">EXTRA</span>':''),'day:'+date),hoursLabel)}</div></div>`;
 }
 function schedule(){let r=rows(mk());return monthBar()+`<div class="metrics">${metric('Dias com turno',r.filter(([d,e])=>entryHours(e)>0).length)}${metric('Horas',totalHours(r).toFixed(1)+' h')}${metric('Folgas',r.filter(([d,e])=>e.code==='F').length)}</div>${selectionBar()}${calendar()}${secondJobList()}${card('Turnos do mês',r.length?r.sort().map(([d,e])=>monthlyShiftRow(d,e)).join(''):'<p class="muted">Sem turnos registados. Seleciona um dia.</p>')}`}
 function holidays(y){let a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),v=h+l-7*m+114, easter=new Date(y,Math.floor(v/31)-1,v%31+1);return new Set(['01-01','04-25','05-01','06-10','08-15','10-05','11-01','12-01','12-08','12-25',...state.holidays.map(x=>x.date)].map(x=>y+'-'+x).concat([-2,0,60].map(x=>{let t=new Date(easter);t.setDate(t.getDate()+x);return dateKey(t)})))}
@@ -336,7 +370,7 @@ function financialSummary(periodKey, ledger){
   for (let key=period.start.slice(0,7); key<=period.end.slice(0,7); key=shiftMonth(key,1)) ensureFixedExpenses(key,ledger);
   const items=ledger.filter(x=>x.date>=period.start&&x.date<period.end);
   const receiptMonth = new Date(shiftMonth(periodKey,-1)+'-01T00:00:00');
-  const receiptLabel = receiptMonth.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
+  const receiptLabel = monthYearLabel(receiptMonth);
   const estimatedNet = estimate(receiptMonth).net;
   const manualIncome = items.find(item => item.sourcePayslip === periodKey);
   const partnerIncome = items.find(item => item.sourcePartnerIncome === periodKey);
@@ -547,6 +581,21 @@ function settingsGroup(title, body) {
 }
 function settings(){return settingsView(state,{card:settingsGroup,btn,esc,money})+settingsGroup('Dados',btn('Exportar cópia JSON','backup')+btn('Importar cópia JSON','restore')+btn('Apagar dados','reset','danger')+'<p class="notice">Os dados ficam neste navegador. Não são sincronizados. Exporta regularmente uma cópia.</p>')+settingsGroup('Instalação','<h3>🍎 iPhone / iPad · Safari</h3><ol><li>Abre a app no Safari.</li><li>Toca em Partilhar e escolhe Adicionar ao ecrã principal.</li><li>Confirma em Adicionar.</li></ol><h3>🤖 Android · Chrome</h3><ol><li>Abre a app no Chrome.</li><li>Abre o menu ⋮ e escolhe Adicionar ao ecrã principal ou Instalar aplicação.</li><li>Confirma a instalação.</li></ol><p class="notice">O nome da opção pode variar conforme o navegador. Depois de instalada, abre a app pelo ícone no ecrã principal. A aplicação funciona offline após o primeiro carregamento bem-sucedido.</p>')+settingsGroup('Partilhar','<p>Conheces alguém a quem esta app possa ser útil?</p><button type="button" class="primary" data-act="share-app">📤 Partilhar app</button><button type="button" data-act="copy-app-link">🔗 Copiar link</button><p id="share-app-status" class="notice" role="status" aria-live="polite"></p>')+settingsGroup('Legal e suporte','<p><a href="https://vencimento.pt/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p><p><a href="https://vencimento.pt/suporte.html" target="_blank" rel="noopener">Contactar suporte</a></p><small>Vencimento PWA · 1.4</small>')}
 function insights(){return monthBar()+analyticsView(state,month,{esc,card,metric,row})}
+document.addEventListener('change',event=>{
+  const control=event.target;
+  if(control.matches('[data-analytics-window]')){
+    const value=Number(control.value);
+    if(![3,6,12].includes(value))return;
+    state.analyticsWindow=value;save('Janela de análise guardada');
+  }else if(control.matches('[data-analytics-complete]')){
+    const period=control.dataset.analyticsComplete;
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period))return;
+    state.analyticsComplete={...state.analyticsComplete,[period]:control.checked};
+    save('Estado do horário guardado');
+    const historyPanel=document.querySelector('.an-history-review');
+    if(historyPanel && period!==mk())historyPanel.open=true;
+  }
+});
 const openSettings = new Set(['Perfil']);
 let renderedTab;
 function render() {
