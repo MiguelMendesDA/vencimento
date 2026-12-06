@@ -296,7 +296,7 @@ function monthlyShiftRow(date, entry) {
   const isExtra=Boolean(entry.extraShiftSlot);
   const extraValue=isExtra?extraShiftAmount(date,entry):0;
   const supplementValue=shiftSupplementAmount(date,entry);
-  const hoursLabel=`${entryHours(entry)} h${isExtra?`<small class="extra-earnings">Extra · +${money(extraValue)}</small>`:''}${supplementValue>0?`<small class="supplement-earnings">Suplementos · +${money(supplementValue)}</small>`:''}`;
+  const hoursLabel=`${entryHours(entry)} h${isExtra?`<small class="extra-earnings">+${money(extraValue)}</small>`:''}${supplementValue>0?`<small class="supplement-earnings">+${money(supplementValue)}</small>`:''}`;
   return `<div class="swipe-row${isExtra?' is-extra':''}" data-swipe-row><div class="swipe-delete">${btn('<svg class="trash-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg><span class="sr-only">Apagar</span>','delete-month-shift:'+date,'danger')}</div><div class="swipe-content">${row(btn(esc(label)+' · '+esc(codes)+(isExtra?'<span class="extra-badge">EXTRA</span>':''),'day:'+date),hoursLabel)}</div></div>`;
 }
 function schedule(){let r=rows(mk());return monthBar()+`<div class="metrics">${metric('Dias com turno',r.filter(([d,e])=>entryHours(e)>0).length)}${metric('Horas',totalHours(r).toFixed(1)+' h')}${metric('Folgas',r.filter(([d,e])=>e.code==='F').length)}</div>${selectionBar()}${calendar()}${secondJobList()}${card('Turnos do mês',r.length?r.sort().map(([d,e])=>monthlyShiftRow(d,e)).join(''):'<p class="muted">Sem turnos registados. Seleciona um dia.</p>')}`}
