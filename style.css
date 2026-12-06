@@ -302,6 +302,8 @@ nav button.active { color: var(--accent); background: transparent; }
 .settings-section-heading h3 { margin: 0; font-size: .88rem; }
 .settings-subsection + .settings-subsection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .settings-record { margin-top: 6px; border-radius: 10px; background: var(--soft); padding: 2px 10px; }
+.municipal-holiday-row { width: 100%; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.municipal-holiday-row:hover, .municipal-holiday-row:focus-visible { background: color-mix(in srgb, var(--accent) 10%, var(--soft)); outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-record button { flex: 1; text-align: left; overflow-wrap: anywhere; }
 .settings-empty { font-size: .8rem; color: var(--muted); margin: 8px 0; }
 .employment-group { margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }

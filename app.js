@@ -30,7 +30,7 @@ let state=defaults();try{const raw=localStorage.getItem('vencimento-v1') ?? loca
     save.statusTimer = setTimeout(() => { status.textContent = ''; }, 2500);
   }};const mk=()=>dateKey(month).slice(0,7),prev=()=>dateKey(new Date(month.getFullYear(),month.getMonth()-1,1)).slice(0,7), rows=(key)=>Object.entries(state.entries).filter(([d])=>d.startsWith(key)), shift=c=>state.shifts.find(s=>s.code===c), hours=s=>{if(!s||['F','FER','FAL'].includes(s.code))return 0;let a=s.start.split(':').map(Number),b=s.end.split(':').map(Number);return ((b[0]*60+b[1]-a[0]*60-a[1]+1440)%1440)/60}, entryHours=e=>hours(shift(e.code))+hours(shift(e.second)), totalHours=r=>r.reduce((a,[d,e])=>a+entryHours(e),0);
 const tabs=['Horário','Finanças','Recibo','SIADAP','Definições'],icons=['▦','▤','€','☑','⚙'];
-const buttonIcons={'Hoje':'📍','Alterar próximo recebimento':'📅','Editar rendimento':'✏️','Remover rendimento':'🗑️','Adicionar rendimento':'➕','Definir orçamento':'🎯','Categorias':'🏷️','Ajustes manuais':'🛠️','Exportar cópia JSON':'📤','Importar cópia JSON':'📥','Apagar dados':'🗑️','Gerir turnos':'🛠️','Feriados municipais':'📅','Exportar calendário':'📤','Autorizar notificações':'🔔','Exportar turnos com lembretes':'📤','Autorizar notificações':'🔔','+ Movimento':'➕','+ Objetivo':'🎯','+ Avaliação':'📝','+ Registar progressão':'📈','+ Registar turno':'➕'};
+const buttonIcons={'Hoje':'📍','Alterar próximo recebimento':'📅','Editar rendimento':'✏️','Remover rendimento':'🗑️','Adicionar rendimento':'➕','Definir orçamento':'🎯','Categorias':'🏷️','Ajustes manuais':'🛠️','Exportar cópia JSON':'📤','Importar cópia JSON':'📥','Apagar dados':'🗑️','Gerir turnos':'🕒','Feriados municipais':'📅','Exportar calendário':'📤','Autorizar notificações':'🔔','Exportar turnos com lembretes':'📤','Autorizar notificações':'🔔','+ Movimento':'➕','+ Objetivo':'🎯','+ Avaliação':'📝','+ Registar progressão':'📈','+ Registar turno':'➕'};
 const monthYearLabel=date=>{const value=date.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});return value.charAt(0).toUpperCase()+value.slice(1).replace(/\bde\b/gi,'de');}, row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`, card=(title,body)=>`<section><h2>${title}</h2>${body}</section>`, metric=(a,b)=>`<section><small>${a}</small><strong>${b}</strong></section>`, btn=(a,act,cls='')=>{const icon=buttonIcons[a]||(/^\+ /.test(a)?'➕':'');return `<button class="${cls}${icon?' emoji-action':''}" data-act="${esc(act)}"${icon?` aria-label="${esc(a)}" title="${esc(a)}"`:''}>${icon?`<span aria-hidden="true">${icon}</span><span class="sr-only">${a}</span>`:a}</button>`}, monthBar=()=>`<section class="month">${'<button data-act="prev" aria-label="Mês anterior" title="Mês anterior">‹</button>'}<strong aria-live="polite">${monthYearLabel(month)}</strong>${btn('Hoje','today')}${'<button data-act="next" aria-label="Mês seguinte" title="Mês seguinte">›</button>'}</section>`;
 function field(name,label,type='text',value='',opts=[]){return {name,label,type,value,opts}}
 async function shareApp(copyOnly=false){
@@ -94,23 +94,34 @@ document.addEventListener('click',event=>{
   event.preventDefault();event.stopImmediatePropagation();editSiadapReview(button.dataset.act.split(':')[1]);
 },true);
 
-function showMunicipalHolidayEditor(){
-  edit('Feriados municipais',[field('date','Dia (MM-DD)','text',''),field('title','Nome do feriado','text',''),field('action','Ação','select','Adicionar',['Adicionar','Remover'])],value=>{
+function showMunicipalHolidayEditor(selectedDate=''){
+  const selected=(state.holidays||[]).find(item=>item.date===selectedDate)||{};
+  const editing=Boolean(selected.date);
+  edit(editing?'Editar feriado municipal':'Feriados municipais',[
+    field('date','Dia (MM-DD)','text',selected.date||''),
+    field('title','Nome do feriado','text',selected.title||''),
+    field('action','Ação','select',editing?'Guardar':'Adicionar',[editing?'Guardar':'Adicionar',...(editing?['Remover']:[])])
+  ],value=>{
     if(!/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(value.date)){alert('Formato MM-DD.');return false;}
-    state.holidays=state.holidays.filter(item=>item.date!==value.date);
-    if(value.action==='Adicionar')state.holidays.push({date:value.date,title:String(value.title||'').trim()});
-    return 'Feriados municipais atualizados';
+    if(value.action==='Remover'){
+      state.holidays=state.holidays.filter(item=>item.date!==selectedDate);
+      return 'Feriado municipal removido';
+    }
+    state.holidays=state.holidays.filter(item=>item.date!==selectedDate&&item.date!==value.date);
+    state.holidays.push({date:value.date,title:String(value.title||'').trim()});
+    return 'Feriado municipal atualizado';
   });
-  const rows=(state.holidays||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(item=>{const [month,day]=String(item.date||'').split('-');return `<div class="settings-record"><span>📍 ${esc(day||'—')}-${esc(month||'—')}${item.title?` · ${esc(item.title)}`:''}</span></div>`;}).join('');
+  const rows=(state.holidays||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(item=>{const [month,day]=String(item.date||'').split('-');return `<button type="button" class="settings-record municipal-holiday-row" data-act="holiday-edit:${esc(item.date)}"><span>📍 ${esc(day||'—')}-${esc(month||'—')}${item.title?` · ${esc(item.title)}`:''}</span><span aria-hidden="true">✎</span></button>`;}).join('');
   const list=document.createElement('div');
   list.className='settings-subsection municipal-holiday-list';
   list.innerHTML=`<h3>Feriados inseridos <small>(${(state.holidays||[]).length})</small></h3>${rows||'<p class="settings-empty">Ainda não adicionaste feriados municipais.</p>'}`;
   $('fields').append(list);
 }
 document.addEventListener('click',event=>{
-  const button=event.target.closest('[data-act="holidays"]');
+  const button=event.target.closest('[data-act="holidays"], [data-act^="holiday-edit:"]');
   if(!button)return;
-  event.preventDefault();event.stopImmediatePropagation();showMunicipalHolidayEditor();
+  event.preventDefault();event.stopImmediatePropagation();
+  showMunicipalHolidayEditor(button.dataset.act.startsWith('holiday-edit:')?button.dataset.act.slice('holiday-edit:'.length):'');
 },true);
 
 // The receipt amounts are calculated from the analysis month (the previous month).
@@ -201,7 +212,7 @@ const iconBtn=(icon,label,act,cls='')=>`<button class="icon-action ${cls}" data-
 
 function selectionBar() {
   if (!selectingDays) {
-    return `<div class="selection-bar"><div class="selection-tools">${iconBtn('👆','Selecionar vários dias','select-start','secondary')}${iconBtn('🛠️','Gerir turnos','shifts')}${iconBtn('📅','Feriados municipais','holidays')}${iconBtn('📤','Exportar calendário','ics')}</div></div>`;
+    return `<div class="selection-bar"><div class="selection-tools">${iconBtn('👆','Selecionar vários dias','select-start','secondary')}${iconBtn('🕒','Gerir turnos','shifts')}${iconBtn('📅','Feriados municipais','holidays')}${iconBtn('📤','Exportar calendário','ics')}</div></div>`;
   }
   return `<div class="selection-bar">
     <span id="selection-count" role="status">${dayCount(selectedDays.size)}</span>
