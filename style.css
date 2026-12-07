@@ -294,6 +294,30 @@ nav button.active { color: var(--accent); background: transparent; }
 .category-item span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-item span:last-child { color: var(--accent); font-size: 1.4rem; }
 .detail-card .row { padding: 7px 0; }
+.receipt-view { font-variant-numeric: tabular-nums; }
+.receipt-view > section:not(.month):not(.pay-summary) { padding: 18px; }
+.receipt-view .row, .receipt-view .detail-card summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content;
+  column-gap: 16px; align-items: center; padding: 14px 0;
+}
+.receipt-view .row > strong, .receipt-view .detail-card summary > strong {
+  max-width: none; text-align: right; white-space: nowrap; font-size: .95rem;
+}
+.receipt-view .detail-card summary { position: relative; padding-left: 22px; }
+.receipt-view .detail-card summary::after { position: absolute; left: 2px; margin: 0; width: 6px; height: 6px; }
+.receipt-view .detail-card summary > span { min-width: 0; }
+.receipt-view .detail-card[open] > summary { color: var(--accent); border-bottom-color: transparent; }
+.receipt-view .detail-body { padding: 0 0 12px; }
+.receipt-view .detail-body .row { background: var(--bg); padding: 12px; border-bottom-color: var(--card); font-size: .875rem; }
+.receipt-view .detail-body .row:first-child { border-radius: 12px 12px 0 0; }
+.receipt-view .detail-body .row:last-child { border-radius: 0 0 12px 12px; }
+.receipt-view .detail-body .row > strong { font-size: .875rem; }
+.receipt-hours { display: block; margin-top: 5px; font-size: .8rem; font-weight: normal; }
+.receipt-view .receipt-guide p { margin: 8px 0; }
+@media (max-width: 420px) {
+  .receipt-view > section:not(.month):not(.pay-summary) { padding: 14px; }
+  .receipt-view .row, .receipt-view .detail-card summary { column-gap: 10px; }
+}
 .settings-group { padding: 0; margin: 8px 0; }
 .settings-group summary {
   display: flex;
