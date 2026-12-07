@@ -12,10 +12,7 @@ export const RemunerationTable = [
 
 export const ProfessionCatalog = {
   options: [
-    ['nursing', 'Enfermagem'], ['medicine', 'Medicina'],
-    ['healthcareAssistant', 'Técnico Auxiliar de Saúde'],
-    ['diagnosticTherapeuticTechnician', 'Técnico Superior de Diagnóstico e Terapêutica'],
-    ['operationalAssistant', 'Assistente Operacional'], ['technicalAssistant', 'Assistente Técnico'], ['other', 'Outro']
+    ['nursing', 'Enfermagem']
   ].map(([id, title]) => ({ id, title })),
   defaultSupplements: { nightMultiplier: 1.5, sundayMultiplier: 1.5, holidayMultiplier: 2, overtimeDayMultiplier: 1.5, overtimeNightMultiplier: 2 },
   option(value = '') { return this.options.find(x => x.id === value || x.title === value.trim()) || this.options.at(-1); },
