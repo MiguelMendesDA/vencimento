@@ -98,30 +98,54 @@ function onboardingNeeded(){const s=state.settings||{};return !s.onboardingCompl
 function showOnboarding(step=0,draft={}){
   if(!state.settings.onboardingSeen){state.settings.onboardingSeen=true;try{localStorage.setItem('vencimento-v1',JSON.stringify(state))}catch{}}
   const form=$('form'),actions=form.querySelector('.actions'),fields=$('fields');
+  $('modal').classList.add('onboarding-modal');
+  fields.oninput=null;fields.onchange=null;
+  $('modal').onclose=()=>{
+    $('modal').classList.remove('onboarding-modal');
+    actions.querySelectorAll('[data-onboarding]').forEach(button=>button.remove());
+    const submit=form.querySelector('[type="submit"]');
+    submit.textContent='💾';submit.setAttribute('aria-label','Guardar');submit.title='Guardar';
+    $('cancel').hidden=false;
+    $('modal').onclose=null;
+  };
   const steps=[
     {title:'Vamos configurar a app',intro:'Em três passos deixamos o Vencimento pronto para estimar o teu recibo.',fields:[['name','Como te chamas?','text',state.settings.name||''],['profession','Profissão','select',state.settings.profession||'Enfermagem',['Enfermagem','Medicina','Técnico Auxiliar de Saúde','Técnico Superior de Diagnóstico e Terapêutica','Assistente Operacional','Assistente Técnico','Outro']]],button:'Continuar'},
     {title:'Remuneração e descontos',intro:'Indica valores aproximados. Podes alterá-los mais tarde em Definições.',fields:[['base','Salário base mensal (€)','number',state.settings.base||''],['weeklyHours','Horas semanais','number',state.settings.weeklyHours||35],['baseRValue','Valor hora (€)','number',state.settings.baseRValue||''],['meal','Subsídio de alimentação por dia (€)','number',state.settings.meal||''],['irs','IRS principal (%)','number',state.settings.irs||''],['ss','Segurança Social (%)','number',state.settings.ss||11]],button:'Continuar'},
-    {title:'O teu primeiro turno',intro:'Cria um turno habitual. Poderás adicionar outros depois.',fields:[['code','Código do turno','text','M'],['shiftName','Nome do turno','text','Manhã'],['start','Hora de início','time','08:00'],['end','Hora de fim','time','16:00']],button:'Concluir configuração'}
+    {title:'O teu primeiro turno',intro:'Dá um nome ao teu turno habitual. Os restantes podem ser adicionados mais tarde.',fields:[['code','Código do turno','text','M'],['shiftName','Nome do turno','text','Manhã'],['start','Hora de início','time','08:00'],['end','Hora de fim','time','16:00']],button:'Rever configuração'},
+    {title:'Tudo pronto para começar',intro:'Confirma os valores. Só ficam guardados quando terminares a configuração.',fields:[],button:'Começar a usar'}
   ][step];
   $('dialogTitle').textContent=steps.title;
   fields.innerHTML=`<p class="onboarding-intro">${steps.intro}</p><p class="onboarding-progress">Passo ${step+1} de 3</p>`+steps.fields.map(([name,label,type,value,opts])=>`<label>${esc(label)}${type==='select'?`<select name="${name}">${opts.map(o=>`<option value="${esc(o)}" ${String(o)===String(draft[name]??value)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input name="${name}" type="${type}" value="${esc(draft[name]??value)}" ${type==='number'?'step="any"':''}>`}</label>`).join('');
-  actions.querySelectorAll('[data-act],#onboarding-skip').forEach(button=>button.remove());
+  fields.querySelector('.onboarding-progress').outerHTML=`<ol class="onboarding-steps" aria-label="Progresso">${['Perfil','Valores','Turno','Resumo'].map((label,index)=>`<li ${index===step?'aria-current="step"':''} class="${index<=step?'reached':''}"><span>${index<step?'✓':index+1}</span>${label}</li>`).join('')}</ol>`;
+  if(step===3)fields.insertAdjacentHTML('beforeend',`<div class="onboarding-review">${row('Nome',esc(draft.name))}${row('Profissão',esc(draft.profession))}${row('Salário base',money(draft.base))}${row('Horas semanais',esc(draft.weeklyHours))}${row('Alimentação por dia',money(draft.meal))}${row('IRS / Segurança Social',esc(draft.irs||0)+'% / '+esc(draft.ss||0)+'%')}${row('Turno',esc(draft.code)+' · '+esc(draft.shiftName))}${row('Horário',esc(draft.start)+' – '+esc(draft.end))}</div><p class="notice">Podes ajustar estes dados nas Definições. Depois, seleciona os dias no Horário para registar os teus turnos.</p>`);
+  for(const input of fields.querySelectorAll('input')){
+    input.required=['name','base','weeklyHours','code','shiftName','start','end'].includes(input.name);
+    if(input.type==='number'){input.min=['base','weeklyHours'].includes(input.name)?'0.01':'0';if(['irs','ss'].includes(input.name))input.max='100';}
+  }
+  if(step===1)fields.insertAdjacentHTML('beforeend','<p class="notice">Usa as taxas do teu recibo. Se deixares o valor hora vazio, será usada a regra atual da app: salário base ÷ 140.</p>');
+  fields.insertAdjacentHTML('beforeend','<p id="onboarding-error" role="alert"></p>');
+  actions.querySelectorAll('[data-act],#onboarding-skip,[data-onboarding]').forEach(button=>button.remove());
   form.querySelector('[type="submit"]').hidden=false;
-  form.querySelector('[type="submit"]').innerHTML=`💾<span class="sr-only">${steps.button}</span>`;
+  const submit=form.querySelector('[type="submit"]');submit.textContent=steps.button;submit.setAttribute('aria-label',steps.button);submit.title=steps.button;
+  $('cancel').hidden=true;
+  if(step>0){const back=document.createElement('button');back.type='button';back.dataset.onboarding='back';back.textContent='Voltar';back.onclick=()=>showOnboarding(step-1,{...draft,...Object.fromEntries(new FormData(form))});actions.prepend(back);}
   const skip=document.createElement('button');skip.type='button';skip.id='onboarding-skip';skip.textContent='Configurar depois';skip.onclick=()=>{onboardingDismissed=true;$('modal').close();render()};actions.prepend(skip);
+  skip.dataset.onboarding='skip';
   form.onsubmit=event=>{event.preventDefault();const data=Object.fromEntries(new FormData(form));const next={...draft,...data};
     if(step===0&&!String(next.name||'').trim()){alert('Indica o teu nome para personalizar a app.');return;}
     if(step===1&&!n(next.base)){alert('Indica o salário base mensal para estimar o recibo.');return;}
-    if(step<2){showOnboarding(step+1,next);return;}
+    if(step===2&&state.shifts.some(s=>s.code===String(next.code).trim().toUpperCase())){$('onboarding-error').textContent='Este código já existe. Escolhe outro para criar o turno.';return;}
+    if(step<3){showOnboarding(step+1,next);return;}
     if(!String(next.code||'').trim()||!String(next.shiftName||'').trim()){alert('Indica o código e o nome do turno.');return;}
-    const settings={...state.settings,name:String(next.name||'').trim(),profession:next.profession,base:n(next.base),weeklyHours:n(next.weeklyHours),baseRValue:n(next.baseRValue),meal:n(next.meal),irs:n(next.irs),ss:n(next.ss),onboardingComplete:true};
+    const settings={...state.settings,name:String(next.name||'').trim(),profession:next.profession,base:n(next.base),weeklyHours:n(next.weeklyHours),baseRValue:String(next.baseRValue||'').trim()?n(next.baseRValue):n(next.base)/140,meal:n(next.meal),irs:n(next.irs),ss:n(next.ss),onboardingComplete:true};
     state.settings=settings;
     const code=String(next.code).trim().toUpperCase();
     if(!state.shifts.some(s=>s.code===code))state.shifts.push({code,name:String(next.shiftName).trim(),color:'#007aff',start:next.start||'08:00',end:next.end||'16:00'});
     onboardingDismissed=true;$('modal').close();save('Configuração inicial guardada');
   };
   $('cancel').onclick=()=>{onboardingDismissed=true;$('modal').close();render()};
-  $('modal').showModal();
+  if(!$('modal').open)$('modal').showModal();
+  $('dialogTitle').tabIndex=-1;$('dialogTitle').focus();$('modal').scrollTop=0;
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-act="onboarding"]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();showOnboarding();},true);
 

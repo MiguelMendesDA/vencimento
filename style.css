@@ -90,6 +90,20 @@ section, .settings-group {
 .onboarding-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 14px; background: #d7e9ff; font-size: 1.4rem; }
 .onboarding-intro { margin: 0 0 8px; line-height: 1.45; }
 .onboarding-progress { margin: 0 0 14px; color: var(--accent); font-size: .8rem; font-weight: 700; }
+.onboarding-modal { padding: 24px; }
+.onboarding-modal h2 { font-size: 1.65rem; letter-spacing: -.04em; }
+.onboarding-modal .onboarding-intro { color: var(--muted); }
+.onboarding-steps { display: flex; padding: 0; gap: 8px; list-style: none; margin: 24px 0; }
+.onboarding-steps li { flex: 1; text-align: center; font-size: .875rem; color: var(--muted); }
+.onboarding-steps span { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto 6px; border-radius: 50%; background: var(--soft); }
+.onboarding-steps .reached span { background: var(--accent); color: white; }
+.onboarding-steps [aria-current] { color: var(--text); font-weight: 700; }
+.onboarding-modal input, .onboarding-modal select { min-height: 48px; border-radius: 12px; }
+.onboarding-modal .actions { flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 16px; }
+.onboarding-modal .actions .primary { flex: 1; }
+.onboarding-modal #onboarding-skip { width: 100%; order: 3; color: var(--muted); font-size: .875rem; }
+.onboarding-review { background: var(--bg); padding: 12px; border-radius: 16px; }
+#onboarding-error { color: var(--danger); }
 button, input, select { font: inherit; }
 button {
   border: 0;
