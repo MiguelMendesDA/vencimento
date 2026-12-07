@@ -55,14 +55,14 @@ export function saveSettings(state,form) {
     state.settings.irsYoungByYear={...state.settings.irsYoungByYear,[year]:{enabled:data.enabled==='true',eligibleYear}};
     return;
   }
-  for(const input of form.querySelectorAll('input[type=number]')) if(!input.name.startsWith('activity_'))data[input.name]=Number(input.value);
+  for(const input of form.querySelectorAll('input[type=number]:not(:disabled)')) if(!input.name.startsWith('activity_'))data[input.name]=Number(input.value);
   for(const key of ['includeMealAllowance','shiftNotificationsEnabled'])if(key in data)data[key]=data[key]==='true';
   if((data.remunerationMode??state.settings.remunerationMode??'publicSector')==='publicSector' && ProfessionCatalog.option(data.profession??state.settings.profession).id==='nursing' && ('remunerationIndex'in data||('profession'in data&&data.profession!==state.settings.profession))){
     data.remunerationIndex=Number(data.remunerationIndex??state.settings.remunerationIndex??19);
     const option=RemunerationTable.find(o=>o.index===Number(data.remunerationIndex));
     if(option)Object.assign(data,{base:option.baseMonthlySalary,baseRValue:option.rValue});
   }
-  if((data.remunerationMode??state.settings.remunerationMode??'publicSector')==='privateSector'){
+  if((data.remunerationMode??state.settings.remunerationMode??'publicSector')==='privateSector'&&!state.settings.mainActivity?.enabled){
     const weeklyHours=Number(data.weeklyHours??state.settings.weeklyHours??40),base=Number(data.base??state.settings.base??0);
     data.weeklyHours=weeklyHours;
     data.baseRValue=weeklyHours>0?base*12/(weeklyHours*52):0;

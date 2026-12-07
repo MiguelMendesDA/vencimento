@@ -10,6 +10,20 @@ export function syncPrivatePayment(root){
   const control=name=>root.querySelector(`[name="activity_${name}"]`),enabled=control('enabled')?.value==='true',mode=control('mode')?.value;
   const options=root.querySelector('[data-activity-options]');if(!options)return;
   options.hidden=!enabled;
+  const rate=control('rate');
+  rate.closest('label').firstChild.textContent=mode==='unit'?'Preço habitual por consulta / ato (€)':mode==='mixed'?'Preço habitual por hora (€) · atos definidos no registo':'Valor por hora (€)';
+  if(root.classList.contains('remuneration-form')){
+    const privateMode=root.elements.remunerationMode.value==='privateSector',activity=privateMode&&enabled;
+    root.querySelector('[data-private-payment]').hidden=!privateMode;
+    root.querySelector('[data-salary-heading]').hidden=activity;
+    for(const name of ['base','weeklyHours','baseRValue']){
+      const el=root.elements[name];el.disabled=activity;el.closest('label').hidden=activity||(name==='weeklyHours'&&!privateMode);
+    }
+    const hourlyRelevant=!activity||['hourly','mixed'].includes(mode);
+    for(const name of ['dayStart','dayEnd']){const el=root.elements[name];el.disabled=!hourlyRelevant;el.closest('label').hidden=!hourlyRelevant;}
+    const majors=root.parentElement.querySelector('[data-main-majorations]');if(majors)majors.hidden=!privateMode||!hourlyRelevant;
+    const index=root.elements.remunerationIndex;if(index){index.disabled=privateMode;index.closest('label').hidden=privateMode;}
+  }
   for(const name of ['fixed','rate']){const el=control(name);el.closest('label').hidden=name==='fixed'?!['monthly','mixed'].includes(mode):mode==='monthly';}
   const tiers=root.querySelector('[data-activity-tiers]');if(tiers)tiers.hidden=!enabled||!['hourly','mixed'].includes(mode);
 }

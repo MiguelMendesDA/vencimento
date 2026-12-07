@@ -104,6 +104,13 @@ section, .settings-group {
 .onboarding-modal #onboarding-skip { width: 100%; order: 3; color: var(--muted); font-size: .875rem; }
 .onboarding-review { background: var(--bg); padding: 12px; border-radius: 16px; }
 #onboarding-error { color: var(--danger); }
+.remuneration-form > label:first-child { padding: 14px; background: var(--bg); border-radius: 14px; }
+.remuneration-form [data-private-payment] > label { margin: 16px 0; }
+.remuneration-form [data-activity-options] { padding: 14px; background: var(--bg); border-radius: 14px; margin-bottom: 18px; }
+.remuneration-form [data-activity-options]:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 0 16px; }
+.remuneration-form [data-activity-options] > .notice { grid-column: 1 / -1; }
+.remuneration-form h3 { font-size: 1rem; margin: 18px 0 8px; }
+.remuneration-form [data-activity-tiers] section { box-shadow: none; background: var(--bg); }
 button, input, select { font: inherit; }
 button {
   border: 0;

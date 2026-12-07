@@ -746,7 +746,11 @@ function render() {
     const panel=document.createElement('div');panel.dataset.privatePayment='';panel.hidden=state.settings.remunerationMode!=='privateSector';
     panel.innerHTML=privatePaymentFields(state.settings.mainActivity,esc)+`<div data-activity-tiers>${activitySettings(state,{card,btn,row,money,esc})}</div>`;
     panel.querySelector('[data-act="activity:config"]')?.remove();
-    form.querySelector('[type="submit"],button.primary').before(panel);syncPrivatePayment(form);
+    form.classList.add('remuneration-form');
+    const grid=form.querySelector('.settings-grid'),sector=form.elements.remunerationMode.closest('label');
+    form.prepend(sector);sector.after(panel);
+    const heading=document.createElement('h3');heading.textContent='Valores do salário';heading.dataset.salaryHeading='';grid.before(heading);
+    syncPrivatePayment(form);
   }
   for (const group of main.querySelectorAll('details.settings-group')) group.open = openSettings.has(group.dataset.group);
   if (changedTab && renderedTab !== undefined) {
@@ -792,6 +796,7 @@ document.addEventListener('change',e=>{
   const rules=form.parentElement.querySelector('[data-main-majorations]');
   if(rules)rules.hidden=!privateMode;
   updatePrivateHourlyRate(form);
+  syncPrivatePayment(form);
 });
 function updatePrivateHourlyRate(form){
   if(!form||form.elements.remunerationMode?.value!=='privateSector')return;
