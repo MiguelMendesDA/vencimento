@@ -1,5 +1,6 @@
 import { youngSettings, exemptionPercent, IRS_JOVEM_IAS } from './IRSJovem.js';
 import {preventionSection} from './PreventionSettings.js';
+import {readPrivatePayment} from './MainActivity.js';
 import { RemunerationTable, ProfessionCatalog, SalarySettings, PrivateSupplementRuleStore } from './VencimentoModels.js';
 
 export function settingsView(state, {card,btn,esc,money}) {
@@ -47,13 +48,14 @@ export function settingsView(state, {card,btn,esc,money}) {
 
 export function saveSettings(state,form) {
   const data=Object.fromEntries(new FormData(form));
+  if('activity_enabled' in data){state.settings.mainActivity=readPrivatePayment(data);if(data.remunerationMode!=='privateSector')state.settings.mainActivity.enabled=false;for(const key of Object.keys(data))if(key.startsWith('activity_'))delete data[key];}
   if(form.dataset.irsYoungYear){
     const year=Number(form.dataset.irsYoungYear), eligibleYear=Number(data.eligibleYear);
     if(!IRS_JOVEM_IAS[year] || !exemptionPercent(eligibleYear))return;
     state.settings.irsYoungByYear={...state.settings.irsYoungByYear,[year]:{enabled:data.enabled==='true',eligibleYear}};
     return;
   }
-  for(const input of form.querySelectorAll('input[type=number]')) data[input.name]=Number(input.value);
+  for(const input of form.querySelectorAll('input[type=number]')) if(!input.name.startsWith('activity_'))data[input.name]=Number(input.value);
   for(const key of ['includeMealAllowance','shiftNotificationsEnabled'])if(key in data)data[key]=data[key]==='true';
   if((data.remunerationMode??state.settings.remunerationMode??'publicSector')==='publicSector' && ProfessionCatalog.option(data.profession??state.settings.profession).id==='nursing' && ('remunerationIndex'in data||('profession'in data&&data.profession!==state.settings.profession))){
     data.remunerationIndex=Number(data.remunerationIndex??state.settings.remunerationIndex??19);

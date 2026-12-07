@@ -1,4 +1,7 @@
 import { youngWithholding } from './IRSJovem.js';
+import {activityEstimate,activityUI,activitySettings,editActivity,privatePaymentFields,readPrivatePayment,syncPrivatePayment} from './MainActivity.js';
+import {RemunerationTable} from './VencimentoModels.js';
+document.addEventListener('click',event=>{const b=event.target.closest('[data-act^="activity:"]');if(!b)return;event.preventDefault();event.stopImmediatePropagation();editActivity(state,b.dataset.act,{edit,field,uid});},true);
 import { analyticsView } from './ShiftAnalytics.js';
 'use strict';
 import {editPrevention} from './PreventionSettings.js';
@@ -95,6 +98,7 @@ document.addEventListener('click',event=>{
 },true);
 
 function onboardingNeeded(){const s=state.settings||{};return !s.onboardingComplete&&!s.name&&!n(s.base)&&!Object.keys(state.entries||{}).length;}
+document.addEventListener('change',e=>{if(e.target.name?.startsWith('activity_'))syncPrivatePayment(e.target.form);});
 function showOnboarding(step=0,draft={}){
   if(!state.settings.onboardingSeen){state.settings.onboardingSeen=true;try{localStorage.setItem('vencimento-v1',JSON.stringify(state))}catch{}}
   const form=$('form'),actions=form.querySelector('.actions'),fields=$('fields');
@@ -124,6 +128,23 @@ function showOnboarding(step=0,draft={}){
   }
   if(step===1)fields.insertAdjacentHTML('beforeend','<p class="notice">Usa as taxas do teu recibo. Se deixares o valor hora vazio, será usada a regra atual da app: salário base ÷ 140.</p>');
   fields.insertAdjacentHTML('beforeend','<p id="onboarding-error" role="alert"></p>');
+  if(step===1){
+    const sector=draft.remunerationMode||state.settings.remunerationMode||'publicSector';
+    fields.insertAdjacentHTML('afterbegin',`<label>Tipo de emprego<select name="remunerationMode"><option value="publicSector" ${sector==='publicSector'?'selected':''}>Público</option><option value="privateSector" ${sector==='privateSector'?'selected':''}>Privado</option></select></label><label data-onboarding-index>Índice remuneratório<select name="remunerationIndex">${RemunerationTable.map(r=>`<option value="${r.index}" ${Number(draft.remunerationIndex??state.settings.remunerationIndex??19)===r.index?'selected':''}>${r.index} · ${money(r.baseMonthlySalary)}</option>`).join('')}</select></label><div data-private-payment>${privatePaymentFields('activity_enabled' in draft?readPrivatePayment(draft):state.settings.mainActivity,esc)}</div>`);
+    const sync=()=>{
+      const privateMode=form.elements.remunerationMode.value==='privateSector',activity=privateMode&&form.elements.activity_enabled.value==='true';
+      fields.querySelector('[data-private-payment]').hidden=!privateMode;
+      const indexed=!privateMode&&(draft.profession||state.settings.profession)==='Enfermagem';
+      fields.querySelector('[data-onboarding-index]').hidden=!indexed;
+      for(const name of ['base','weeklyHours','baseRValue','meal','irs','ss']){const input=form.elements[name];input.disabled=activity;input.closest('label').hidden=activity;}
+      form.elements.base.readOnly=indexed;form.elements.baseRValue.readOnly=indexed;
+      if(indexed){const r=RemunerationTable.find(r=>r.index===Number(form.elements.remunerationIndex.value));form.elements.base.value=r.baseMonthlySalary;form.elements.baseRValue.value=r.rValue;}
+      syncPrivatePayment(form);
+    };
+    fields.onchange=sync;sync();
+  }
+  if(step===3)fields.insertAdjacentHTML('beforeend',row('Tipo de emprego',draft.remunerationMode==='privateSector'?'Privado':'Público')+(draft.remunerationMode==='privateSector'&&draft.activity_enabled==='true'?row('Pagamento',esc({hourly:'À hora',unit:'Por consulta / ato',mixed:'Misto',monthly:'Mensal'}[draft.activity_mode]))+row('Preço habitual',money(draft.activity_rate))+row('Componente mensal',money(draft.activity_fixed)):'')+'<p class="notice">Escalões de horas e majorações podem ser configurados em Definições → Remuneração.</p>');
+  if(step===3&&draft.remunerationMode==='privateSector'&&draft.activity_enabled==='true')fields.querySelector('.onboarding-review').innerHTML=row('Nome',esc(draft.name))+row('Profissão',esc(draft.profession))+row('Vínculo',draft.activity_relationship==='services'?'Prestação de serviços':'Conta de outrem')+row('Retenção configurada',esc(draft.activity_withholding||0)+'%')+row('Contribuição mensal indicada',money(draft.activity_contribution));
   actions.querySelectorAll('[data-act],#onboarding-skip,[data-onboarding]').forEach(button=>button.remove());
   form.querySelector('[type="submit"]').hidden=false;
   const submit=form.querySelector('[type="submit"]');submit.textContent=steps.button;submit.setAttribute('aria-label',steps.button);submit.title=steps.button;
@@ -133,12 +154,14 @@ function showOnboarding(step=0,draft={}){
   skip.dataset.onboarding='skip';
   form.onsubmit=event=>{event.preventDefault();const data=Object.fromEntries(new FormData(form));const next={...draft,...data};
     if(step===0&&!String(next.name||'').trim()){alert('Indica o teu nome para personalizar a app.');return;}
-    if(step===1&&!n(next.base)){alert('Indica o salário base mensal para estimar o recibo.');return;}
+    if(step===1&&!(next.remunerationMode==='privateSector'&&next.activity_enabled==='true')&&!n(next.base)){alert('Indica o salário base mensal para estimar o recibo.');return;}
     if(step===2&&state.shifts.some(s=>s.code===String(next.code).trim().toUpperCase())){$('onboarding-error').textContent='Este código já existe. Escolhe outro para criar o turno.';return;}
     if(step<3){showOnboarding(step+1,next);return;}
     if(!String(next.code||'').trim()||!String(next.shiftName||'').trim()){alert('Indica o código e o nome do turno.');return;}
     const settings={...state.settings,name:String(next.name||'').trim(),profession:next.profession,base:n(next.base),weeklyHours:n(next.weeklyHours),baseRValue:String(next.baseRValue||'').trim()?n(next.baseRValue):n(next.base)/140,meal:n(next.meal),irs:n(next.irs),ss:n(next.ss),onboardingComplete:true};
     state.settings=settings;
+    settings.remunerationMode=next.remunerationMode||'publicSector';settings.remunerationIndex=Number(next.remunerationIndex||19);
+    settings.mainActivity=readPrivatePayment(next);if(settings.remunerationMode!=='privateSector')settings.mainActivity.enabled=false;
     const code=String(next.code).trim().toUpperCase();
     if(!state.shifts.some(s=>s.code===code))state.shifts.push({code,name:String(next.shiftName).trim(),color:'#007aff',start:next.start||'08:00',end:next.end||'16:00'});
     onboardingDismissed=true;$('modal').close();save('Configuração inicial guardada');
@@ -208,7 +231,7 @@ function shiftSupplementAmount(date,entry){
   return SupplementCalculator.supplementPayBreakdown([shiftEntry],shifts,salary,municipal).total;
 }
 const estimateBeforeReceiptHoursFix=estimate;
-estimate=function(receiptMonth=month){const result=estimateBeforeReceiptHoursFix(receiptMonth);return {...result,...receiptDisplayHours(new Date(receiptMonth))};};
+estimate=function(receiptMonth=month){const result=estimateBeforeReceiptHoursFix(receiptMonth);if(state.settings.mainActivity?.enabled){const period=dateKey(new Date(receiptMonth.getFullYear(),receiptMonth.getMonth()-1,1)).slice(0,7),activity=activityEstimate(state,period),c=state.settings.mainActivity;const gross=activity.gross+result.second,irs=activity.gross*n(c.withholding)/100+result.irsSecond,ss=n(c.contribution);return {...result,activity,gross,irs,ss,other:0,net:Math.max(0,gross-irs-ss)};}return {...result,...receiptDisplayHours(new Date(receiptMonth))};};
 function edit(title,fields,callback){
   $('fields').oninput=null;$('fields').onchange=null;
   const form=$('form'),actions=form.querySelector('.actions');
@@ -376,6 +399,7 @@ function mealAllowanceDetail(p){
   return detailCard('Subsídio de alimentação',p.meal,row('Dias úteis do mês',business.length+' dias · '+value(business.length))+row('Feriados',holidayCount+' dias · -'+value(holidayCount))+row('Férias do mês anterior',vacations+' dias · -'+value(vacations))+row('Faltas do mês anterior',absences+' dias · -'+value(absences))+row('Dias pagos',p.eligible+' dias · '+money(p.meal)));
 }
 function payslip(){
+  if(state.settings.mainActivity?.enabled){const p=estimate();return `<div class="receipt-view">${monthBar()}${card('Rendimentos estimados',row('Bruto realizado',money(p.gross))+row('Retenção configurada',money(p.irs))+row('Contribuição mensal indicada',money(p.ss))+row('Líquido estimado',money(p.net)))}${activityUI(state,prev(),{esc,money,row,card,btn})}${card('Acumulação',row('Bruto',money(p.second)))}<p class="notice">Atividade realizada no mês anterior. Faturado e recebido são estados de acompanhamento; o total inclui todos os registos realizados. Os valores de retenção e contribuição são os que configuraste; confirma-os para o teu vínculo. Alimentação, subsídios e IRS Jovem não são adicionados automaticamente neste modo.</p></div>`;}
   const analysisMonth=new Date(month.getFullYear(),month.getMonth()-1,1);
   const content=payslipBase();
   const explanation=`<section class="receipt-guide"><h2>Como ler o teu recibo</h2><p>O líquido resulta dos abonos menos os descontos. Toca nas linhas com o símbolo de expansão para ver a composição de cada valor.</p><p class="notice">Os turnos e atividades considerados são de ${esc(monthYearLabel(analysisMonth))}. A alimentação usa os dias úteis do mês do recibo e os ajustes de férias e faltas do mês anterior.</p><small>Estimativa baseada nos registos e nas taxas configuradas.</small></section>`;
@@ -716,6 +740,14 @@ function render() {
     `<button data-act="tab:${index}" ${tab===index?'class="active" aria-current="page"':''}><span aria-hidden="true">${icons[index]}</span>${label}</button>`
   ).join('');
   main.innerHTML = `<h1 tabindex="-1">${title}</h1>`+[schedule,payslip,siadap,finance,settings,stats,insights][tab]();
+  if(tab===0)main.insertAdjacentHTML('beforeend',activityUI(state,mk(),{esc,money,row,card,btn}));
+  if(tab===4){
+    const body=main.querySelector('[data-group="Remuneração"] .settings-body'),form=body.querySelector('form');
+    const panel=document.createElement('div');panel.dataset.privatePayment='';panel.hidden=state.settings.remunerationMode!=='privateSector';
+    panel.innerHTML=privatePaymentFields(state.settings.mainActivity,esc)+`<div data-activity-tiers>${activitySettings(state,{card,btn,row,money,esc})}</div>`;
+    panel.querySelector('[data-act="activity:config"]')?.remove();
+    form.querySelector('[type="submit"],button.primary').before(panel);syncPrivatePayment(form);
+  }
   for (const group of main.querySelectorAll('details.settings-group')) group.open = openSettings.has(group.dataset.group);
   if (changedTab && renderedTab !== undefined) {
     main.querySelector('h1').focus({preventScroll:true});
@@ -750,6 +782,7 @@ document.addEventListener('submit',e=>{if(e.target.matches('[data-settings-form]
 document.addEventListener('change',e=>{
   if(e.target.name!=='remunerationMode'||!e.target.closest('[data-settings-form]'))return;
   const form=e.target.form,privateMode=e.target.value==='privateSector';
+  const payment=form.querySelector('[data-private-payment]');if(payment)payment.hidden=!privateMode;
   const index=form.querySelector('[data-public-index]');
   if(index){index.hidden=privateMode;index.querySelector('select').disabled=privateMode;}
   const hours=form.querySelector('[data-private-hours]');

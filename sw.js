@@ -1,7 +1,8 @@
-const CACHE = 'vencimento-v18';
+const CACHE = 'vencimento-v19';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'VencimentoModels.js', 'SupplementCalculator.js', 'PayslipMonthlyEstimate.js', 'PersonalFinanceModels.js', 'SupportModels.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 FILES.push('ShiftAnalytics.js', 'IRSJovem.js', 'SettingsView.js', 'SiadapRules.js', 'PreventionSettings.js');
+FILES.push('MainActivity.js');
 self.addEventListener('install', event => event.waitUntil(
   caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting())
 ));
