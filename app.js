@@ -97,6 +97,50 @@ document.addEventListener('click',event=>{
   event.preventDefault();event.stopImmediatePropagation();editSiadapReview(button.dataset.act.split(':')[1]);
 },true);
 
+const gettingStartedPages=[
+  ['Conhece a app','Usa as cinco áreas na barra inferior para navegar.',[
+    ['▦ Horário','Regista os dias de trabalho, folgas e atividades.'],
+    ['▤ Finanças','Organiza movimentos, orçamentos e objetivos de poupança.'],
+    ['€ Recibo','Consulta a estimativa e abre as linhas expansíveis para perceber os valores.'],
+    ['☑ SIADAP','Regista avaliações e acompanha os pontos e a progressão.'],
+    ['⚙ Definições','Configura o perfil, remuneração, taxas, empregos adicionais e avisos.']]],
+  ['Cria turnos e preenche o horário','Criar um tipo de turno e atribuí-lo a um dia são dois passos diferentes.',[
+    ['1 · Cria os teus tipos de turno','Em Horário → 🕒 Gerir turnos → ➕, adiciona Manhã, Tarde, Noite ou outros horários. Repete para cada turno. Também encontras Gerir turnos em Definições → Horário.'],
+    ['2 · Regista os dias','Toca num dia do calendário e escolhe o turno principal. Podes indicar um segundo turno, horas extra e atividades pagas.'],
+    ['3 · Preenche vários dias','Usa 👆 Selecionar vários dias, marca os dias e toca em ✅ Aplicar turno.'],
+    ['Altera um turno','Abre 🕒 Gerir turnos e toca no turno que queres editar. Folga, Férias e Falta já existem.']]],
+  ['Percebe os ícones','Cada ícone corresponde a uma ação. Nos formulários, confirma as alterações antes de sair.',[
+    ['➕ Adicionar · ✏️ Editar','Cria um registo ou altera um existente.'],
+    ['💾 Guardar · 🗑️ Apagar','Guarda o formulário ou remove o registo selecionado.'],
+    ['‹ / › Mudar mês · 📍 Hoje','Navega entre meses ou regressa ao mês atual.'],
+    ['📅 Calendário · 📤 Exportar · 📥 Importar','O significado depende da secção: por exemplo, feriados municipais no Horário, exportação de calendário ou cópias de segurança nas Definições.']]],
+  ['Configura os valores do recibo','Em ⚙ Definições, guarda cada secção com 💾 depois de editar.',[
+    ['Remuneração e IRS e taxas','Revê o tipo de emprego, salário, horários diurnos e noturnos e taxas utilizadas na estimativa.'],
+    ['Alimentação e subsídios','Configura a alimentação e a forma de pagamento dos subsídios de férias e de Natal.'],
+    ['Empregos adicionais','Configura os empregos e os respetivos turnos e regras antes de registar trabalho em acumulação.'],
+    ['€ Recibo','Depois de preencher o Horário, consulta o recibo e o detalhe dos suplementos. É uma estimativa baseada nos teus registos e configurações.']]],
+  ['Explora as outras ferramentas','Podes voltar a este guia nas Definições sempre que precisares.',[
+    ['▤ Finanças','Adiciona movimentos, organiza categorias e define orçamentos e objetivos.'],
+    ['☑ SIADAP','Adiciona avaliações e regista os pontos utilizados nas progressões.'],
+    ['🔔 Avisos e calendários','Configura os lembretes nas Definições. Para avisos com a app fechada, exporta os turnos com lembretes e importa-os no teu calendário.'],
+    ['Instalação e cópias de segurança','Consulta as instruções de instalação nas Definições. Exporta uma cópia JSON para guardar os teus dados e usa Importar cópia JSON para os recuperar.']]]
+];
+function showGettingStarted(page=0){
+  const [title,intro,items]=gettingStartedPages[page];
+  const form=$('form'),actions=form.querySelector('.actions');
+  $('dialogTitle').textContent=title;
+  $('fields').innerHTML=`<p class="muted">Guia da app · ${page+1} de ${gettingStartedPages.length}</p><p>${intro}</p><div class="getting-started">${items.map(([heading,body])=>`<section><h3>${heading}</h3><p>${body}</p></section>`).join('')}</div>`;
+  actions.querySelectorAll('[data-act],[data-onboarding],[data-guide]').forEach(button=>button.remove());
+  const submit=form.querySelector('[type="submit"]');
+  submit.hidden=false;submit.textContent=page===gettingStartedPages.length-1?'Concluir guia':'Continuar';submit.setAttribute('aria-label',submit.textContent);submit.title=submit.textContent;
+  $('cancel').hidden=false;$('cancel').textContent='Fechar guia';$('cancel').onclick=()=>$('modal').close();
+  if(page>0){const back=document.createElement('button');back.type='button';back.dataset.guide='back';back.textContent='Voltar';back.onclick=()=>showGettingStarted(page-1);actions.prepend(back);}
+  form.onsubmit=event=>{event.preventDefault();if(page<gettingStartedPages.length-1)showGettingStarted(page+1);else $('modal').close();};
+  $('modal').onclose=()=>{actions.querySelectorAll('[data-guide]').forEach(button=>button.remove());submit.textContent='💾';submit.setAttribute('aria-label','Guardar');submit.title='Guardar';$('cancel').textContent='Cancelar';$('modal').onclose=null;};
+  if(!$('modal').open)$('modal').showModal();
+  $('dialogTitle').tabIndex=-1;$('dialogTitle').focus();$('modal').scrollTop=0;
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-act="getting-started"]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();showGettingStarted();},true);
 function onboardingNeeded(){const s=state.settings||{};return !s.onboardingComplete&&!s.name&&!n(s.base)&&!Object.keys(state.entries||{}).length;}
 document.addEventListener('change',e=>{if(e.target.name?.startsWith('activity_'))syncPrivatePayment(e.target.form);});
 function showOnboarding(step=0,draft={}){
@@ -116,7 +160,7 @@ function showOnboarding(step=0,draft={}){
     {title:'Vamos configurar a app',intro:'Em três passos deixamos o Vencimento pronto para estimar o teu recibo.',fields:[['name','Como te chamas?','text',state.settings.name||''],['profession','Profissão','select','Enfermagem',['Enfermagem']]],button:'Continuar'},
     {title:'Remuneração e descontos',intro:'Indica valores aproximados. Podes alterá-los mais tarde em Definições.',fields:[['base','Salário base mensal (€)','number',state.settings.base||''],['weeklyHours','Horas semanais','number',state.settings.weeklyHours||35],['baseRValue','Valor hora (€)','number',state.settings.baseRValue||''],['meal','Subsídio de alimentação por dia (€)','number',state.settings.meal||''],['irs','IRS principal (%)','number',state.settings.irs||''],['ss','Segurança Social (%)','number',state.settings.ss||11]],button:'Continuar'},
     {title:'O teu primeiro turno',intro:'Dá um nome ao teu turno habitual. Os restantes podem ser adicionados mais tarde.',fields:[['code','Código do turno','text','M'],['shiftName','Nome do turno','text','Manhã'],['start','Hora de início','time','08:00'],['end','Hora de fim','time','16:00']],button:'Rever configuração'},
-    {title:'Tudo pronto para começar',intro:'Confirma os valores. Só ficam guardados quando terminares a configuração.',fields:[],button:'Começar a usar'}
+    {title:'Tudo pronto para começar',intro:'Confirma os valores. Ao guardar, vamos mostrar-te onde adicionar mais turnos, o significado dos ícones e as outras ferramentas.',fields:[],button:'Guardar e conhecer a app'}
   ][step];
   $('dialogTitle').textContent=steps.title;
   fields.innerHTML=`<p class="onboarding-intro">${steps.intro}</p><p class="onboarding-progress">Passo ${step+1} de 3</p>`+steps.fields.map(([name,label,type,value,opts])=>`<label>${esc(label)}${type==='select'?`<select name="${name}">${opts.map(o=>`<option value="${esc(o)}" ${String(o)===String(draft[name]??value)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input name="${name}" type="${type}" value="${esc(draft[name]??value)}" ${type==='number'?'step="any"':''}>`}</label>`).join('');
@@ -127,6 +171,7 @@ function showOnboarding(step=0,draft={}){
     if(input.type==='number'){input.min=['base','weeklyHours'].includes(input.name)?'0.01':'0';if(['irs','ss'].includes(input.name))input.max='100';}
   }
   if(step===1)fields.insertAdjacentHTML('beforeend','<p class="notice">Usa as taxas do teu recibo. Se deixares o valor hora vazio, será usada a regra atual da app: salário base ÷ 140.</p>');
+  if(step===2)fields.insertAdjacentHTML('afterbegin','<p class="notice">Aqui crias um tipo de turno, por exemplo Manhã. Para criar os restantes: Horário → 🕒 Gerir turnos → ➕ Adicionar turno. Depois, toca nos dias do calendário para lhes atribuir os turnos.</p>');
   fields.insertAdjacentHTML('beforeend','<p id="onboarding-error" role="alert"></p>');
   if(step===1){
     const sector=draft.remunerationMode||state.settings.remunerationMode||'publicSector';
@@ -165,6 +210,7 @@ function showOnboarding(step=0,draft={}){
     const code=String(next.code).trim().toUpperCase();
     if(!state.shifts.some(s=>s.code===code))state.shifts.push({code,name:String(next.shiftName).trim(),color:'#007aff',start:next.start||'08:00',end:next.end||'16:00'});
     onboardingDismissed=true;$('modal').close();save('Configuração inicial guardada');
+    setTimeout(()=>showGettingStarted(),0);
   };
   $('cancel').onclick=()=>{onboardingDismissed=true;$('modal').close();render()};
   if(!$('modal').open)$('modal').showModal();
