@@ -155,7 +155,10 @@ button {
   font-weight: 600;
 }
 .emoji-action { display: inline-grid; place-items: center; min-width: 44px; padding-inline: 12px; font-size: 1.15rem; }
-#qr-modal { max-width: min(92vw, 430px); }
+#qr-modal { width: min(92vw, 430px); max-width: 92vw; }
+.qr-modes { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 12px; }
+.qr-modes button { flex: 1; font-size: .875rem; }
+.qr-modes [aria-pressed="true"] { background: var(--accent); color: white; }
 #qr-reader { min-height: 300px; overflow: hidden; border-radius: 14px; background: #111; }
 #qr-reader video { width: 100% !important; border-radius: 14px; }
 #qr-reader__scan_region { min-height: 300px; }
