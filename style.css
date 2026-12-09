@@ -104,6 +104,27 @@ section, .settings-group {
 .onboarding-modal #onboarding-skip { width: 100%; order: 3; color: var(--muted); font-size: .875rem; }
 .onboarding-review { background: var(--bg); padding: 12px; border-radius: 16px; }
 #onboarding-error { color: var(--danger); }
+.guide-modal { width: min(620px, calc(100vw - 24px)); padding: 24px; }
+.guide-help { min-width: 44px; min-height: 44px; font-size: 1.2rem; font-weight: 700; color: var(--accent); }
+.guide-modal h2 { font-size: 1.5rem; letter-spacing: -.035em; margin-bottom: 20px; }
+.guide-progress { display: flex; justify-content: space-between; color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; }
+.guide-track { display: flex; gap: 6px; margin: 10px 0 20px; }
+.guide-track i { height: 4px; flex: 1; background: var(--soft); border-radius: 4px; }
+.guide-track i.reached { background: var(--accent); }
+.guide-intro { color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
+.guide-toolbar { display: flex; padding: 14px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); margin-bottom: 20px; }
+.guide-toolbar > div { flex: 1; text-align: center; min-width: 0; }
+.guide-toolbar span { display: block; font-size: 1.25rem; line-height: 1.15; margin-bottom: 3px; }
+.guide-toolbar small { font-size: .6875rem; }
+.getting-started { display: grid; gap: 10px; }
+.getting-started .guide-card { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 16px; box-shadow: none; border: 1px solid var(--line); border-radius: 16px; }
+.guide-card-icon { display: grid; place-items: center; flex: 0 0 36px; height: 36px; background: var(--bg); border-radius: 11px; font-size: 1.25rem; font-weight: 500; }
+.guide-card h3 { margin: 0 0 6px; font-size: .95rem; }
+.guide-card p { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.6; }
+.guide-modal .actions { position: sticky; bottom: -24px; background: var(--card); padding: 16px 0; margin-top: 20px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; }
+.guide-modal .actions button { min-height: 44px; }
+.guide-modal .actions #cancel { width: 100%; order: 3; color: var(--muted); font-size: .8rem; }
+@media (max-width: 380px) { .guide-modal { padding: 16px; } .getting-started .guide-card { padding: 12px; gap: 8px; } }
 .remuneration-form > label:first-child { padding: 14px; background: var(--bg); border-radius: 14px; }
 .remuneration-form [data-private-payment] > label { margin: 16px 0; }
 .remuneration-form [data-activity-options] { padding: 14px; background: var(--bg); border-radius: 14px; margin-bottom: 18px; }

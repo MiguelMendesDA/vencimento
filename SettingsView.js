@@ -20,7 +20,7 @@ export function settingsView(state, {card,btn,esc,money}) {
     const weeklyHours=Number(values.weeklyHours)||40;
     values.baseRValue=weeklyHours>0?Number(values.base||0)*12/(weeklyHours*52):0;
   }
-  let html=card('Aprender a usar a app','<p>Descobre onde criar turnos, o significado dos ícones e como usar as ferramentas.</p>'+btn('Abrir guia da app','getting-started'))+'<p class="notice">Configura o teu perfil e as regras usadas no recibo. Guarda cada secção após editar.</p>';
+  let html='<p class="notice">Configura o teu perfil e as regras usadas no recibo. Guarda cada secção após editar.</p>';
 
   const collections={workplaces:['Empregos adicionais','name'],rateRules:['Turnos','code'],premiums:['Escalões','title'],privateRules:['Regras de majoração','title'],otherDeductions:['Outros descontos','name'],monthlyIRSRates:['IRS por mês','period']};
   const ruleSummary=(key,x)=>{

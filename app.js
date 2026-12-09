@@ -119,24 +119,32 @@ const gettingStartedPages=[
     ['Alimentação e subsídios','Configura a alimentação e a forma de pagamento dos subsídios de férias e de Natal.'],
     ['Empregos adicionais','Configura os empregos e os respetivos turnos e regras antes de registar trabalho em acumulação.'],
     ['€ Recibo','Depois de preencher o Horário, consulta o recibo e o detalhe dos suplementos. É uma estimativa baseada nos teus registos e configurações.']]],
-  ['Explora as outras ferramentas','Podes voltar a este guia nas Definições sempre que precisares.',[
+  ['Explora as outras ferramentas','Podes voltar a este guia pelo botão ? no topo da app sempre que precisares.',[
     ['▤ Finanças','Adiciona movimentos, organiza categorias e define orçamentos e objetivos.'],
     ['☑ SIADAP','Adiciona avaliações e regista os pontos utilizados nas progressões.'],
     ['🔔 Avisos e calendários','Configura os lembretes nas Definições. Para avisos com a app fechada, exporta os turnos com lembretes e importa-os no teu calendário.'],
-    ['Instalação e cópias de segurança','Consulta as instruções de instalação nas Definições. Exporta uma cópia JSON para guardar os teus dados e usa Importar cópia JSON para os recuperar.']]]
+    ['Instalação e cópias de segurança','Consulta as instruções de instalação nas Definições. Exporta uma cópia JSON para guardar os teus dados e usa Importar cópia JSON para os recuperar.']]],
+  ['Analytics · Análise dos turnos','Toca em 📊 no topo da app para conhecer o teu ritmo de trabalho no emprego principal.',[
+    ['O teu mês em perspetiva','Usa as setas para mudar de mês. Consulta as horas registadas, a distribuição dos turnos, as noites e os fins de semana.'],
+    ['Explora os gráficos','O mapa de intensidade mostra os dias mais preenchidos: toca num dia para consultar o horário. Vê também em que dias da semana trabalhas mais e a duração dos turnos.'],
+    ['Compara com o teu histórico','Escolhe uma janela de 3, 6 ou 12 meses anteriores. Confirma os meses completos para os incluir nas médias; marca um mês como completo apenas depois de conferir todos os dias.'],
+    ['Lê as comparações com contexto','Um horário parcial pode incluir turnos planeados. Os comentários são calculados na app a partir dos teus registos, sem IA generativa. Para começar, regista turnos e confirma pelo menos um mês anterior completo.']]]
 ];
 function showGettingStarted(page=0){
   const [title,intro,items]=gettingStartedPages[page];
   const form=$('form'),actions=form.querySelector('.actions');
+  $('modal').classList.add('guide-modal');
+  const alignIcons=text=>text.replace(/[▦▤€☑⚙]\uFE0F? (Horário|Finanças|Recibo|SIADAP|Definições)/g,(_,label)=>`${icons[tabs.indexOf(label)]} ${label}`);
+  const displayItems=page===0?tabs.map(label=>items.find(([heading])=>heading.endsWith(label))):items;
   $('dialogTitle').textContent=title;
-  $('fields').innerHTML=`<p class="muted">Guia da app · ${page+1} de ${gettingStartedPages.length}</p><p>${intro}</p><div class="getting-started">${items.map(([heading,body])=>`<section><h3>${heading}</h3><p>${body}</p></section>`).join('')}</div>`;
+  $('fields').innerHTML=`<div class="guide-progress"><span>GUIA DA APP</span><span>${page+1} / ${gettingStartedPages.length}</span></div><div class="guide-track" aria-hidden="true">${gettingStartedPages.map((_,index)=>`<i class="${index<=page?'reached':''}"></i>`).join('')}</div><p class="guide-intro">${alignIcons(intro)}</p>${page===0?`<div class="guide-toolbar" aria-label="Áreas da barra de navegação">${tabs.map((label,index)=>`<div><span aria-hidden="true">${icons[index]}</span><small>${label}</small></div>`).join('')}</div>`:''}<div class="getting-started">${displayItems.map(([heading,body],index)=>{const label=tabs.find(label=>heading.endsWith(label));const icon=label?icons[tabs.indexOf(label)]:page===1?String(index+1):['','', '✦','⚙️','✦','📊'][page];return `<section class="guide-card"><span class="guide-card-icon" aria-hidden="true">${icon}</span><div><h3>${label||alignIcons(heading).replace(/^\d · /,'')}</h3><p>${alignIcons(body)}</p></div></section>`;}).join('')}</div>`;
   actions.querySelectorAll('[data-act],[data-onboarding],[data-guide]').forEach(button=>button.remove());
   const submit=form.querySelector('[type="submit"]');
   submit.hidden=false;submit.textContent=page===gettingStartedPages.length-1?'Concluir guia':'Continuar';submit.setAttribute('aria-label',submit.textContent);submit.title=submit.textContent;
   $('cancel').hidden=false;$('cancel').textContent='Fechar guia';$('cancel').onclick=()=>$('modal').close();
   if(page>0){const back=document.createElement('button');back.type='button';back.dataset.guide='back';back.textContent='Voltar';back.onclick=()=>showGettingStarted(page-1);actions.prepend(back);}
   form.onsubmit=event=>{event.preventDefault();if(page<gettingStartedPages.length-1)showGettingStarted(page+1);else $('modal').close();};
-  $('modal').onclose=()=>{actions.querySelectorAll('[data-guide]').forEach(button=>button.remove());submit.textContent='💾';submit.setAttribute('aria-label','Guardar');submit.title='Guardar';$('cancel').textContent='Cancelar';$('modal').onclose=null;};
+  $('modal').onclose=()=>{$('modal').classList.remove('guide-modal');actions.querySelectorAll('[data-guide]').forEach(button=>button.remove());submit.textContent='💾';submit.setAttribute('aria-label','Guardar');submit.title='Guardar';$('cancel').textContent='Cancelar';$('modal').onclose=null;};
   if(!$('modal').open)$('modal').showModal();
   $('dialogTitle').tabIndex=-1;$('dialogTitle').focus();$('modal').scrollTop=0;
 }
