@@ -13,6 +13,11 @@
   --shadow: 0 2px 12px #0000000a;
   font: 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
+.app-update { position: fixed; z-index: 10; inset-inline: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); max-width: 520px; margin-inline: auto; padding: 18px; border: 1px solid var(--accent); border-radius: 18px; background: var(--card); color: var(--text); box-shadow: 0 8px 32px #0003; }
+.app-update[hidden] { display: none; }
+.app-update p { font-size: .875rem; line-height: 1.5; color: var(--muted); margin: 6px 0 14px; }
+.app-update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-update-actions button { min-height: 44px; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 header, nav {

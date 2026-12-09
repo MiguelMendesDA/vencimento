@@ -1,3 +1,4 @@
+import './AppUpdates.js';
 import { youngWithholding } from './IRSJovem.js';
 import {activityEstimate,activityUI,activitySettings,editActivity,privatePaymentFields,readPrivatePayment,syncPrivatePayment} from './MainActivity.js';
 import {RemunerationTable} from './VencimentoModels.js';
