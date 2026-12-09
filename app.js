@@ -129,7 +129,17 @@ const gettingStartedPages=[
     ['O teu mês em perspetiva','Usa as setas para mudar de mês. Consulta as horas registadas, a distribuição dos turnos, as noites e os fins de semana.'],
     ['Explora os gráficos','O mapa de intensidade mostra os dias mais preenchidos: toca num dia para consultar o horário. Vê também em que dias da semana trabalhas mais e a duração dos turnos.'],
     ['Compara com o teu histórico','Escolhe uma janela de 3, 6 ou 12 meses anteriores. Confirma os meses completos para os incluir nas médias; marca um mês como completo apenas depois de conferir todos os dias.'],
-    ['Lê as comparações com contexto','Um horário parcial pode incluir turnos planeados. Os comentários são calculados na app a partir dos teus registos, sem IA generativa. Para começar, regista turnos e confirma pelo menos um mês anterior completo.']]]
+    ['Lê as comparações com contexto','Um horário parcial pode incluir turnos planeados. Os comentários são calculados na app a partir dos teus registos, sem IA generativa. Para começar, regista turnos e confirma pelo menos um mês anterior completo.']]],
+  ['Finanças · Os primeiros passos','Abre 💶 Finanças na barra inferior. Começa por confirmar os rendimentos e registar uma despesa.',[
+    ['1 · Confirma o período','Os totais vão de um recebimento até à véspera do seguinte. Em Entre recebimentos, usa 📅 Alterar próximo recebimento para ajustar a data. Sem datas definidas, a app usa o dia 23.'],
+    ['2 · Confirma quanto recebeste','Em Rendimentos do agregado → ✏️ Editar rendimento, indica o valor e a data reais. Deixa o valor vazio para usar a estimativa do recibo. Se necessário, adiciona também o rendimento do companheiro.'],
+    ['3 · Adiciona um movimento','Em Movimentos do período → ➕, escolhe Despesa, Rendimento, Poupança ou Investimento. Preenche a data e o valor; numa despesa, indica também a descrição e a categoria. Toca em 💾 para guardar.'],
+    ['4 · Usa uma fatura ou edita depois','Ao criar um movimento, toca em 📷 para ler o QR Code da fatura. Confirma os dados antes de guardar. Para corrigir um movimento existente, toca na respetiva linha.']]],
+  ['Finanças · Organiza e acompanha','Depois dos primeiros movimentos, configura as despesas habituais e acompanha o que tens disponível.',[
+    ['Despesas recorrentes e pagamentos','Ao registar uma despesa habitual, marca Despesa fixa e escolhe a periodicidade mensal ou semanal. Indica se é paga por débito direto ou cartão de crédito. As despesas fixas previstas também entram nos totais.'],
+    ['Categorias e orçamento','Usa 🏷️ Categorias em Movimentos do período para organizar as despesas. Em Orçamento do período → 🎯 Definir orçamento, indica o limite de despesas e acompanha quanto resta ou quanto o ultrapassaste.'],
+    ['Saldo e evolução','O saldo previsto desconta despesas, poupança e investimentos aos rendimentos. Consulta o calendário de despesas, os valores por pagar, o total do cartão de crédito e as estatísticas para perceber a evolução.'],
+    ['Objetivos de poupança','Em Objetivos de poupança → 🎯, cria uma meta com nome, valor pretendido e valor já acumulado. Toca no objetivo para atualizar o progresso; registar um movimento de poupança não atualiza automaticamente esse valor.']]]
 ];
 function showGettingStarted(page=0){
   const [title,intro,items]=gettingStartedPages[page];
@@ -138,14 +148,27 @@ function showGettingStarted(page=0){
   const alignIcons=text=>text.replace(/[▦▤€☑⚙]\uFE0F? (Horário|Finanças|Recibo|SIADAP|Definições)/g,(_,label)=>`${icons[tabs.indexOf(label)]} ${label}`);
   const displayItems=page===0?tabs.map(label=>items.find(([heading])=>heading.endsWith(label))):items;
   $('dialogTitle').textContent=title;
-  $('fields').innerHTML=`<div class="guide-progress"><span>GUIA DA APP</span><span>${page+1} / ${gettingStartedPages.length}</span></div><div class="guide-track" aria-hidden="true">${gettingStartedPages.map((_,index)=>`<i class="${index<=page?'reached':''}"></i>`).join('')}</div><p class="guide-intro">${alignIcons(intro)}</p>${page===0?`<div class="guide-toolbar" aria-label="Áreas da barra de navegação">${tabs.map((label,index)=>`<div><span aria-hidden="true">${icons[index]}</span><small>${label}</small></div>`).join('')}</div>`:''}<div class="getting-started">${displayItems.map(([heading,body],index)=>{const label=tabs.find(label=>heading.endsWith(label));const icon=label?icons[tabs.indexOf(label)]:page===1?String(index+1):['','', '✦','⚙️','✦','📊'][page];return `<section class="guide-card"><span class="guide-card-icon" aria-hidden="true">${icon}</span><div><h3>${label||alignIcons(heading).replace(/^\d · /,'')}</h3><p>${alignIcons(body)}</p></div></section>`;}).join('')}</div>`;
+  let closeButton=form.querySelector('[data-guide-close]');
+  if(!closeButton){
+    closeButton=document.createElement('button');
+    closeButton.type='button';
+    closeButton.className='guide-close';
+    closeButton.dataset.guide='close';
+    closeButton.dataset.guideClose='true';
+    closeButton.setAttribute('aria-label','Fechar guia');
+    closeButton.title='Fechar guia';
+    closeButton.textContent='×';
+    closeButton.onclick=()=>$('modal').close();
+    form.insertBefore(closeButton,$('fields'));
+  }
+  $('fields').innerHTML=`<div class="guide-progress"><span>GUIA DA APP</span><span>${page+1} / ${gettingStartedPages.length}</span></div><div class="guide-track" aria-hidden="true">${gettingStartedPages.map((_,index)=>`<i class="${index<=page?'reached':''}"></i>`).join('')}</div><p class="guide-intro">${alignIcons(intro)}</p>${page===0?`<div class="guide-toolbar" aria-label="Áreas da barra de navegação">${tabs.map((label,index)=>`<div><span aria-hidden="true">${icons[index]}</span><small>${label}</small></div>`).join('')}</div>`:''}<div class="getting-started">${displayItems.map(([heading,body],index)=>{const label=tabs.find(label=>heading.endsWith(label));const icon=label?icons[tabs.indexOf(label)]:page===1?String(index+1):['','', '✦','⚙️','✦','📊','💶','💶'][page];return `<section class="guide-card"><span class="guide-card-icon" aria-hidden="true">${icon}</span><div><h3>${label||alignIcons(heading).replace(/^\d · /,'')}</h3><p>${alignIcons(body)}</p></div></section>`;}).join('')}</div>`;
   actions.querySelectorAll('[data-act],[data-onboarding],[data-guide]').forEach(button=>button.remove());
   const submit=form.querySelector('[type="submit"]');
-  submit.hidden=false;submit.textContent=page===gettingStartedPages.length-1?'Concluir guia':'Continuar';submit.setAttribute('aria-label',submit.textContent);submit.title=submit.textContent;
-  $('cancel').hidden=false;$('cancel').textContent='Fechar guia';$('cancel').onclick=()=>$('modal').close();
-  if(page>0){const back=document.createElement('button');back.type='button';back.dataset.guide='back';back.textContent='Voltar';back.onclick=()=>showGettingStarted(page-1);actions.prepend(back);}
+  submit.hidden=false;submit.textContent=page===gettingStartedPages.length-1?'✓':'→';submit.setAttribute('aria-label',page===gettingStartedPages.length-1?'Concluir guia':'Próximo passo');submit.title=submit.getAttribute('aria-label');
+  $('cancel').hidden=true;
+  if(page>0){const back=document.createElement('button');back.type='button';back.dataset.guide='back';back.className='guide-back';back.textContent='←';back.setAttribute('aria-label','Passo anterior');back.title='Passo anterior';back.onclick=()=>showGettingStarted(page-1);actions.prepend(back);}
   form.onsubmit=event=>{event.preventDefault();if(page<gettingStartedPages.length-1)showGettingStarted(page+1);else $('modal').close();};
-  $('modal').onclose=()=>{$('modal').classList.remove('guide-modal');actions.querySelectorAll('[data-guide]').forEach(button=>button.remove());submit.textContent='💾';submit.setAttribute('aria-label','Guardar');submit.title='Guardar';$('cancel').textContent='Cancelar';$('modal').onclose=null;};
+  $('modal').onclose=()=>{$('modal').classList.remove('guide-modal');form.querySelectorAll('[data-guide]').forEach(button=>button.remove());submit.textContent='💾';submit.setAttribute('aria-label','Guardar');submit.title='Guardar';$('cancel').hidden=false;$('cancel').textContent='Cancelar';$('modal').onclose=null;};
   if(!$('modal').open)$('modal').showModal();
   $('dialogTitle').tabIndex=-1;$('dialogTitle').focus();$('modal').scrollTop=0;
 }

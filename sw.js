@@ -1,4 +1,4 @@
-const CACHE = 'vencimento-v24';
+const CACHE = 'vencimento-v25';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'VencimentoModels.js', 'SupplementCalculator.js', 'PayslipMonthlyEstimate.js', 'PersonalFinanceModels.js', 'SupportModels.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 FILES.push('ShiftAnalytics.js', 'IRSJovem.js', 'SettingsView.js', 'SiadapRules.js', 'PreventionSettings.js');

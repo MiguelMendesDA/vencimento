@@ -113,7 +113,10 @@ section, .settings-group {
 .guide-modal { width: min(620px, calc(100vw - 24px)); padding: 24px; }
 .guide-modal #dialogTitle { outline: none; }
 .guide-help { min-width: 44px; min-height: 44px; font-size: 1.2rem; font-weight: 700; color: var(--accent); }
-.guide-modal h2 { font-size: 1.5rem; letter-spacing: -.035em; margin-bottom: 20px; }
+.guide-modal form { position: relative; }
+.guide-modal h2 { padding-right: 44px; font-size: 1.5rem; letter-spacing: -.035em; margin-bottom: 20px; }
+.guide-close { position: absolute; top: -8px; right: -8px; width: 40px; height: 40px; padding: 0; color: var(--muted); font-size: 1.8rem; line-height: 1; }
+.guide-close:hover { color: var(--text); background: var(--soft); border-radius: 50%; }
 .guide-progress { display: flex; justify-content: space-between; color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; }
 .guide-track { display: flex; gap: 6px; margin: 10px 0 20px; }
 .guide-track i { height: 4px; flex: 1; background: var(--soft); border-radius: 4px; }
@@ -130,6 +133,7 @@ section, .settings-group {
 .guide-card p { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.6; }
 .guide-modal .actions { position: sticky; bottom: -24px; background: var(--card); padding: 16px 0; margin-top: 20px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; }
 .guide-modal .actions button { min-height: 44px; }
+.guide-modal .actions .guide-back { min-width: 48px; font-size: 1.5rem; }
 .guide-modal .actions #cancel { width: 100%; order: 3; color: var(--muted); font-size: .8rem; }
 @media (max-width: 380px) { .guide-modal { padding: 16px; } .getting-started .guide-card { padding: 12px; gap: 8px; } }
 .remuneration-form > label:first-child { padding: 14px; background: var(--bg); border-radius: 14px; }
