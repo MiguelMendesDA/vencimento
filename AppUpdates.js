@@ -9,8 +9,8 @@ if ('serviceWorker' in navigator) {
   banner.className = 'app-update';
   banner.hidden = true;
   banner.setAttribute('aria-label', 'Atualização da app');
-  banner.innerHTML = '<div role="status"><strong>Há uma atualização disponível</strong><p>Guarda o que estás a preencher antes de atualizar.</p></div><div class="app-update-actions"><button type="button" class="primary" data-update>Atualizar agora</button><button type="button" data-later>Mais tarde</button></div>';
-  document.body.append(banner);
+  banner.innerHTML = '<div role="status"><strong>Há uma atualização disponível</strong><p>Podes continuar a usar a app. Guarda as alterações e atualiza quando quiseres.</p></div><div class="app-update-actions"><button type="button" class="primary" data-update>Atualizar agora</button><button type="button" data-later>Mais tarde</button></div>';
+  document.querySelector('#main').before(banner);
   const showUpdate = () => {
     updateAvailable = true;
     banner.hidden = false;

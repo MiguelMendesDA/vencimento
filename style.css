@@ -13,7 +13,8 @@
   --shadow: 0 2px 12px #0000000a;
   font: 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
-.app-update { position: fixed; z-index: 10; inset-inline: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); max-width: 520px; margin-inline: auto; padding: 18px; border: 1px solid var(--accent); border-radius: 18px; background: var(--card); color: var(--text); box-shadow: 0 8px 32px #0003; }
+.app-update { position: relative; width: calc(100% - 28px); max-width: 720px; margin: calc(78px + env(safe-area-inset-top)) auto 0; padding: 14px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; background: var(--card); color: var(--text); }
+.app-update:not([hidden]) + main { padding-top: 18px; }
 .app-update[hidden] { display: none; }
 .app-update p { font-size: .875rem; line-height: 1.5; color: var(--muted); margin: 6px 0 14px; }
 .app-update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -110,6 +111,7 @@ section, .settings-group {
 .onboarding-review { background: var(--bg); padding: 12px; border-radius: 16px; }
 #onboarding-error { color: var(--danger); }
 .guide-modal { width: min(620px, calc(100vw - 24px)); padding: 24px; }
+.guide-modal #dialogTitle { outline: none; }
 .guide-help { min-width: 44px; min-height: 44px; font-size: 1.2rem; font-weight: 700; color: var(--accent); }
 .guide-modal h2 { font-size: 1.5rem; letter-spacing: -.035em; margin-bottom: 20px; }
 .guide-progress { display: flex; justify-content: space-between; color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; }
