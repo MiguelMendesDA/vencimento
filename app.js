@@ -1,4 +1,6 @@
 import './AppUpdates.js';
+import {monthlyCashback} from './Cashback.js';
+import {scanInvoiceCrops} from './InvoicePhoto.js';
 import { youngWithholding } from './IRSJovem.js';
 import {activityEstimate,activityUI,activitySettings,editActivity,privatePaymentFields,readPrivatePayment,syncPrivatePayment} from './MainActivity.js';
 import {RemunerationTable} from './VencimentoModels.js';
@@ -645,7 +647,7 @@ function finance(){
   const unpaidLabel='Débitos diretos por pagar';
   const directDebitPill=`<div class="finance-pill ${unpaidDirectDebitExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidDirectDebitExpenses.length?'🏦':'✅'}</span><span><strong>${money(unpaidDirectDebitTotal)}</strong><small>${unpaidDirectDebitExpenses.length?`${unpaidDirectDebitExpenses.length} ${unpaidLabel}`:'Débitos diretos pagos'}</small></span></div>`;
   const fixedPill=`<div class="finance-pill ${unpaidFixedExpenses.length?'is-pending':''}" role="status"><span class="finance-pill-icon" aria-hidden="true">${unpaidFixedExpenses.length?'🧾':'✅'}</span><span><strong>${money(unpaidFixedTotal)}</strong><small>${unpaidFixedExpenses.length?'Despesas fixas a pagar':'Despesas fixas pagas'}</small></span></div>`;
-  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div><div class="finance-pills">${directDebitPill}${fixedPill}</div>`+financeExpenseCalendar(current)+
+  return '<div class="finance-page">'+financePeriodHeader(period)+`<div class="metrics finance-metrics" aria-label="Totais do período">${metric('Total do agregado',money(income))}${metric('Despesas do período',money(expenses))}${metric('Total por débito direto',money(directDebitTotal))}${metric('Saldo previsto',money(income-expenses-reserved))}</div><div class="finance-pills">${directDebitPill}${fixedPill}<div class="finance-pill" title="Cashback previsto das despesas do mês, incluindo despesas fixas previstas. Não altera o saldo."><span class="finance-pill-icon" aria-hidden="true">💸</span><span><strong>${money(monthlyCashback(state.finance,mk()))}</strong><small>Cashback previsto · ${esc(monthYearLabel(month))}</small></span></div></div>`+financeExpenseCalendar(current)+
     card('Rendimentos do agregado',row('Rendimento do recibo de '+receiptLabel,money(estimatedNet))+
       (manualIncome ? row('Valor registado manualmente',money(manualIncome.amount)) : '<p class="muted">Incluído automaticamente nos rendimentos deste período.</p>')+
       btn('Editar rendimento','finance-import','primary')+
@@ -839,7 +841,7 @@ function render() {
 }
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function financeFields(o){const weekdayOptions=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']].map(([value,label])=>({value,label}));const defaultWeekday=String(o.recurrenceWeekday??new Date((o.date||today)+'T00:00:00').getDay());const merchantField=o.type==='Despesa'?field('merchant','Comerciante','text',o.merchant||''):null;const nameField=o.type==='Rendimento'?null:field('name','Descrição','text',o.name);return [nameField,field('date','Data','date',o.date||today),field('type','Tipo','select',o.type||'Despesa',['Despesa','Rendimento','Investimento','Poupança']),merchantField,field('category','Categoria','select',o.category||'Outros',(state.financeCategories||defaultFinanceCategories).map(x=>({value:x,label:x}))),field('amount','Valor (€)','number',o.amount||0),field('fixed','Despesa fixa','select',o.fixed?'Sim':'Não',['Não','Sim']),field('recurrence','Periodicidade','select',o.recurrence||'monthly',[{value:'monthly',label:'Mensal'},{value:'weekly',label:'Semanal'}]),field('recurrenceWeekday','Dia da semana','select',defaultWeekday,weekdayOptions),field('directDebit','Paga por débito direto','checkbox',o.directDebit && !o.creditCard?'true':''),
-    field('creditCard','Pago com cartão de crédito','checkbox',o.creditCard?'true':'')].filter(Boolean)}
+    field('creditCard','Pago com cartão de crédito','checkbox',o.creditCard?'true':''),field('cashback','Despesa com cashback','select',o.cashback?'Sim':'Não',['Não','Sim']),field('cashbackPercent','Cashback (%)','number',o.cashbackPercent??'')].filter(Boolean)}
 function rememberMerchant(movement){
   if(movement.type!=='Despesa'||!movement.merchant)return;
   state.financeMerchants??=[];
@@ -848,7 +850,7 @@ function rememberMerchant(movement){
   const saved={key,merchant:movement.merchant,merchantNif:String(movement.merchantNif||'').trim(),category:movement.category||'Outros',description:movement.name||movement.merchant};
   if(known)Object.assign(known,saved);else state.financeMerchants.push(saved);
 }
-function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.name=v.type==='Rendimento'?'Rendimento':String(v.name||'').trim();v.category=v.type==='Despesa'?v.category:'';v.merchant=v.type==='Despesa'?String(v.merchant||'').trim():'';v.merchantNif=v.type==='Despesa'?String(v.merchantNif??old?.merchantNif??'').trim():'';v.recurrenceWeekday=v.recurrence==='weekly'?v.recurrenceWeekday:null;v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.creditCard=v.type==='Despesa' && v.creditCard==='true';v.directDebit=v.type==='Despesa' && !v.creditCard && v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);const movement={...old,...v,id:old?.id||uid()};state[collection].push(movement);if(collection==='finance')rememberMerchant(movement)});
+function record(collection,id,title,fields){let old=state[collection].find(x=>x.id===id);edit(title,collection==='finance'?financeFields(old||{}):[...fields(old||{}),field('action','Ação','select','Guardar',['Guardar',...(old?['Apagar']:[])])],v=>{if(v.action==='Apagar'){state[collection]=state[collection].filter(x=>x.id!==id);return}delete v.action;if(collection==='finance'){v.cashback=v.type==='Despesa'&&v.cashback==='Sim';v.cashbackPercent=v.cashback?Number(v.cashbackPercent):0;if(v.cashback&&(!Number.isFinite(v.cashbackPercent)||v.cashbackPercent<=0||v.cashbackPercent>100)){alert('Indica uma percentagem de cashback entre 0,01 e 100.');return false;}v.name=v.type==='Rendimento'?'Rendimento':String(v.name||'').trim();v.category=v.type==='Despesa'?v.category:'';v.merchant=v.type==='Despesa'?String(v.merchant||'').trim():'';v.merchantNif=v.type==='Despesa'?String(v.merchantNif??old?.merchantNif??'').trim():'';v.recurrenceWeekday=v.recurrence==='weekly'?v.recurrenceWeekday:null;v.amount=n(v.amount);v.fixed=v.fixed==='Sim';v.creditCard=v.type==='Despesa' && v.creditCard==='true';v.directDebit=v.type==='Despesa' && !v.creditCard && v.directDebit==='true';if(!v.fixed)v.recurrence='monthly';}state[collection]=state[collection].filter(x=>x.id!==id);const movement={...old,...v,id:old?.id||uid()};state[collection].push(movement);if(collection==='finance')rememberMerchant(movement)});
   if(collection==='finance'&&!old)$('form').querySelector('.actions').insertAdjacentHTML('afterbegin','<button type="button" class="primary emoji-action" data-act="finance-qr" aria-label="Ler QR Code" title="Ler QR Code">📷<span class="sr-only">Ler QR Code</span></button>');
   if(collection==='finance' && old){
     const remove=document.createElement('button');
@@ -1101,11 +1103,17 @@ async function scanInvoicePhoto(file){
       await loadQrLibrary();
       if(session!==qrSession||!$('qr-modal').open)return;
       qrReader=new Html5Qrcode('qr-reader');
-      decoded=await qrReader.scanFile(file,true);
+      const reader=qrReader;
+      try{decoded=await reader.scanFile(file,true);}catch{}
+      if(!decoded)decoded=await scanInvoiceCrops(file,
+        crop=>reader.scanFile(crop,false),
+        ()=>session===qrSession&&$('qr-modal').open,
+        (attempt,total)=>{status.textContent=`A procurar o QR em detalhe… ${attempt}/${total}`;});
     }
     if(session!==qrSession||!$('qr-modal').open)return;
-    if(!fillInvoiceFromQr(decoded))status.textContent='Não encontrei um QR Code de fatura. Fotografa o código completo e com boa luz.';
-  }catch{status.textContent='Não foi possível ler o QR Code da fotografia. Tenta aproximar e fotografar novamente.';}
+    if(!decoded){status.textContent='Não consegui ler o código. Alisa a fatura e fotografa apenas o QR, com uma pequena margem branca, boa luz e sem reflexos.';return;}
+    if(!fillInvoiceFromQr(decoded))status.textContent='O QR foi lido, mas não contém um total de fatura reconhecido.';
+  }catch{if(session===qrSession)status.textContent='Não foi possível ler esta fotografia. Tenta uma imagem nítida só do QR, incluindo a margem branca.';}
 }
 function stopInvoiceQr(closeDialog=true){
   qrSession++;
@@ -1162,6 +1170,7 @@ function syncFinanceRecurrenceFields(){
   const weekly=recurrence.value==='weekly';
   for(const [name,visible] of Object.entries({
     category:expense, fixed:expense, directDebit:expense, creditCard:expense,
+    cashback:expense, cashbackPercent:expense && controls.namedItem('cashback').value==='Sim',
     recurrence:recurring, recurrenceWeekday:recurring && weekly
   })){
     const control=controls.namedItem(name);
@@ -1169,6 +1178,8 @@ function syncFinanceRecurrenceFields(){
     control.closest('label').hidden=!visible;
   }
   directDebit.value='true';
+  const cashbackPercent=controls.namedItem('cashbackPercent');
+  cashbackPercent.min='0.01';cashbackPercent.max='100';cashbackPercent.step='0.01';cashbackPercent.required=!cashbackPercent.disabled;
   const day=Number(controls.namedItem('date').value.slice(8));
   recurrence.querySelector('[value="monthly"]').textContent=day ? 'Mensal · dia '+day : 'Mensal';
 }
@@ -1179,7 +1190,7 @@ document.addEventListener('change',event=>{
     const other=control.name==='creditCard'?'directDebit':'creditCard';
     control.form.elements.namedItem(other).checked=false;
   }
-  if(['type','fixed','recurrence','date'].includes(event.target.name))syncFinanceRecurrenceFields();
+  if(['type','fixed','recurrence','date','cashback'].includes(event.target.name))syncFinanceRecurrenceFields();
 });
 
 function showShiftManager() {
