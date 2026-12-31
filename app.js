@@ -615,7 +615,7 @@ function expenseStatistics(current){
   }
   const allExpensesTotal=current.expenses+current.sumAmounts(current.cardExpenses);
   const topBreakdown=[...topTotals.values()].sort((a,b)=>b.value-a.value).slice(0,8).map(item=>
-    row(esc(item.label),money(item.value)+`<small class="finance-meta">${item.count} ${item.count===1?'movimento':'movimentos'}${item.card?` · ${money(item.card)} em cartão`:''}</small>`)+
+    `<button type="button" class="finance-top-category" data-finance-category="${esc(item.label)}" aria-label="Ver movimentos de ${esc(item.label)}"><span>${esc(item.label)}<small class="finance-meta">${item.count} ${item.count===1?'movimento':'movimentos'}${item.card?` · ${money(item.card)} em cartão`:''}</small></span><strong>${money(item.value)}</strong></button>`+
       `<div class="bar"><i style="width:${allExpensesTotal?Math.max(0,Math.min(100,100*item.value/allExpensesTotal)):0}%"></i></div>`).join('');
   const fixedExpenses=current.periodExpenses.filter(item=>item.fixed || item.sourceFixedId);
   const fixedTotal=current.sumAmounts(fixedExpenses);
@@ -652,6 +652,19 @@ function financeExpenseCalendar(current){
     days+=`<button type="button" class="finance-day ${amount?'has-expense':''} ${key===today?'is-today':''}" data-finance-day="${key}" aria-expanded="false" aria-label="${date.toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}: ${money(amount)}"><span>${monthLabel?`${date.getDate()} ${monthLabel}`:date.getDate()}</span>${amount?`<strong>${money(amount)}</strong>`:'<small>—</small>'}</button>`;
   }
   return card('Despesas por dia',`<p class="muted">Total de cada dia do período financeiro. Toca num dia para ver as despesas. Compras com cartão aparecem na secção própria.</p><div class="finance-expense-calendar" aria-label="Despesas por dia de ${current.period.start} a ${dateKey(last)}">${cells}${days}</div><div id="finance-day-details" class="finance-day-details" hidden></div>`);
+}
+function showFinanceCategoryDetails(category){
+  const current=financialSummary(mk(),state.finance);
+  const items=[...current.periodExpenses,...current.cardExpenses].filter(item=>(item.category||'Outros')===category).sort((a,b)=>b.date.localeCompare(a.date));
+  const form=$('form'),actions=form.querySelector('.actions'),submit=form.querySelector('[type="submit"]');
+  $('dialogTitle').textContent=`Movimentos · ${category}`;
+  $('fields').innerHTML=`<p class="muted">${items.length} ${items.length===1?'movimento':'movimentos'} · ${money(items.reduce((sum,item)=>sum+n(item.amount),0))}</p>`+(items.length?items.map(item=>`<div class="finance-category-detail"><span><strong>${esc(item.name||'Despesa')}</strong><small>${esc(item.date)} · ${esc(item.merchant||item.category||'Outros')}${item.creditCard?' · Cartão de crédito':item.directDebit?' · Débito direto':''}</small></span><span class="finance-category-detail-end"><strong>${money(item.amount)}</strong><button type="button" class="finance-day-detail-action" data-act="finance:${esc(item.id)}" aria-label="Editar ${esc(item.name||'despesa')}">✏️</button></span></div>`).join(''):'<p class="muted">Sem movimentos nesta categoria.</p>');
+  actions.querySelectorAll('[data-act]').forEach(button=>button.remove());
+  submit.hidden=true;
+  $('cancel').hidden=false;
+  $('cancel').onclick=()=>$('modal').close();
+  form.onsubmit=event=>{event.preventDefault();$('modal').close();};
+  if(!$('modal').open)$('modal').showModal();
 }
 function finance(){
   const current=financialSummary(mk(),state.finance);
@@ -1165,6 +1178,10 @@ document.addEventListener('click',event=>{
   details.dataset.date=date;
   details.hidden=false;
   details.innerHTML=`<h3>Despesas de ${new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}</h3>${items.length?items.map(item=>`<div class="finance-day-detail ${item.directDebit?'is-direct-debit':''}"><span>${esc(item.name||'Despesa')}<small>${esc(item.category||'Outros')}${item.directDebit?' · Débito direto':''}${item.creditCard?' · Cartão de crédito':''}</small></span><span class="finance-day-detail-end"><strong>${money(item.amount)}</strong><button type="button" class="finance-day-detail-action" data-act="finance:${esc(item.id)}" aria-label="Editar ${esc(item.name||'despesa')}">✏️</button></span></div>`).join(''):'<p class="muted">Sem despesas neste dia.</p>'}`;
+});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-finance-category]');
+  if(button)showFinanceCategoryDetails(button.dataset.financeCategory);
 });
 function syncFinanceRecurrenceFields(){
   const directDebit=$('fields')?.querySelector('[name="directDebit"]');
