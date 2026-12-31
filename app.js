@@ -607,7 +607,7 @@ function expenseStatistics(current){
     row(esc(category),money(value))+`<div class="bar"><i style="width:${current.expenses?Math.max(0,Math.min(100,100*value/current.expenses)):0}%"></i></div>`).join('');
   const topTotals=new Map();
   for(const item of [...current.periodExpenses,...current.cardExpenses]){
-    const label=String(item.merchant||item.name||'Sem descrição').trim()||'Sem descrição';
+    const label=String(item.category||'Outros').trim()||'Outros';
     const key=label.toLocaleLowerCase('pt-PT');
     const entry=topTotals.get(key)||{label,value:0,count:0,card:0};
     entry.value+=n(item.amount);entry.count+=1;if(item.creditCard)entry.card+=n(item.amount);
@@ -634,7 +634,7 @@ function expenseStatistics(current){
       ${metric('Despesas fixas',share(fixedTotal)+' · '+money(fixedTotal))}
     </div>
     <h3>Categorias · ${formatMonth(current.periodKey,'numeric')}</h3>${breakdown||'<p class="muted">Sem despesas neste período.</p>'}
-    <h3>Principais gastos</h3><p class="muted">Agrupados pelo comerciante ou descrição, incluindo pagamentos com cartão de crédito. Total considerado: ${money(allExpensesTotal)}.</p>${topBreakdown||'<p class="muted">Sem despesas neste período.</p>'}`);
+    <h3>Principais gastos</h3><p class="muted">Agrupados por categoria, incluindo pagamentos com cartão de crédito. Total considerado: ${money(allExpensesTotal)}.</p>${topBreakdown||'<p class="muted">Sem despesas neste período.</p>'}`);
 }
 function financeExpenseCalendar(current){
   const start=new Date(current.period.start+'T00:00:00');
