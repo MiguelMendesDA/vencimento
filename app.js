@@ -605,6 +605,18 @@ function expenseStatistics(current){
   }
   const breakdown=[...totals].sort((a,b)=>b[1]-a[1]).map(([category,value])=>
     row(esc(category),money(value))+`<div class="bar"><i style="width:${current.expenses?Math.max(0,Math.min(100,100*value/current.expenses)):0}%"></i></div>`).join('');
+  const topTotals=new Map();
+  for(const item of [...current.periodExpenses,...current.cardExpenses]){
+    const label=String(item.merchant||item.name||'Sem descrição').trim()||'Sem descrição';
+    const key=label.toLocaleLowerCase('pt-PT');
+    const entry=topTotals.get(key)||{label,value:0,count:0,card:0};
+    entry.value+=n(item.amount);entry.count+=1;if(item.creditCard)entry.card+=n(item.amount);
+    topTotals.set(key,entry);
+  }
+  const allExpensesTotal=current.expenses+current.sumAmounts(current.cardExpenses);
+  const topBreakdown=[...topTotals.values()].sort((a,b)=>b.value-a.value).slice(0,8).map(item=>
+    row(esc(item.label),money(item.value)+`<small class="finance-meta">${item.count} ${item.count===1?'movimento':'movimentos'}${item.card?` · ${money(item.card)} em cartão`:''}</small>`)+
+      `<div class="bar"><i style="width:${allExpensesTotal?Math.max(0,Math.min(100,100*item.value/allExpensesTotal)):0}%"></i></div>`).join('');
   const fixedExpenses=current.periodExpenses.filter(item=>item.fixed || item.sourceFixedId);
   const fixedTotal=current.sumAmounts(fixedExpenses);
   const share=value=>current.income?`${(value/current.income*100).toLocaleString('pt-PT',{maximumFractionDigits:1})}%`:'—';
@@ -621,7 +633,8 @@ function expenseStatistics(current){
       ${metric('Despesas do período',share(current.expenses)+' · '+money(current.expenses))}
       ${metric('Despesas fixas',share(fixedTotal)+' · '+money(fixedTotal))}
     </div>
-    <h3>Categorias · ${formatMonth(current.periodKey,'numeric')}</h3>${breakdown||'<p class="muted">Sem despesas neste período.</p>'}`);
+    <h3>Categorias · ${formatMonth(current.periodKey,'numeric')}</h3>${breakdown||'<p class="muted">Sem despesas neste período.</p>'}
+    <h3>Principais gastos</h3><p class="muted">Agrupados pelo comerciante ou descrição, incluindo pagamentos com cartão de crédito. Total considerado: ${money(allExpensesTotal)}.</p>${topBreakdown||'<p class="muted">Sem despesas neste período.</p>'}`);
 }
 function financeExpenseCalendar(current){
   const start=new Date(current.period.start+'T00:00:00');
