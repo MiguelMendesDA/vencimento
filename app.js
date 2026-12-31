@@ -1164,7 +1164,7 @@ document.addEventListener('click',event=>{
   if(details.dataset.date===date&&!details.hidden){details.hidden=true;details.dataset.date='';return;}
   details.dataset.date=date;
   details.hidden=false;
-  details.innerHTML=`<h3>Despesas de ${new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}</h3>${items.length?items.map(item=>`<div class="finance-day-detail ${item.directDebit?'is-direct-debit':''}"><span>${esc(item.name||'Despesa')}<small>${esc(item.category||'Outros')}${item.directDebit?' · Débito direto':''}${item.creditCard?' · Cartão de crédito':''}</small></span><strong>${money(item.amount)}</strong></div>`).join(''):'<p class="muted">Sem despesas neste dia.</p>'}`;
+  details.innerHTML=`<h3>Despesas de ${new Date(date+'T00:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'long'})}</h3>${items.length?items.map(item=>`<div class="finance-day-detail ${item.directDebit?'is-direct-debit':''}"><span>${esc(item.name||'Despesa')}<small>${esc(item.category||'Outros')}${item.directDebit?' · Débito direto':''}${item.creditCard?' · Cartão de crédito':''}</small></span><span class="finance-day-detail-end"><strong>${money(item.amount)}</strong><button type="button" class="finance-day-detail-action" data-act="finance:${esc(item.id)}" aria-label="Editar ${esc(item.name||'despesa')}">✏️</button></span></div>`).join(''):'<p class="muted">Sem despesas neste dia.</p>'}`;
 });
 function syncFinanceRecurrenceFields(){
   const directDebit=$('fields')?.querySelector('[name="directDebit"]');

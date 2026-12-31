@@ -1,4 +1,4 @@
-const CACHE = 'vencimento-v28';
+const CACHE = 'vencimento-v29';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'VencimentoModels.js', 'SupplementCalculator.js', 'PayslipMonthlyEstimate.js', 'PersonalFinanceModels.js', 'SupportModels.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 FILES.push('ShiftAnalytics.js', 'IRSJovem.js', 'SettingsView.js', 'SiadapRules.js', 'PreventionSettings.js');
@@ -16,6 +16,19 @@ self.addEventListener('activate', event => event.waitUntil(
     .map(key => caches.delete(key)))
   ).then(() => self.clients.claim())
 ));
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('notificationclick', event => {
+  if (event.notification.tag !== 'vencimento-update') return;
+  event.notification.close();
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const client = list.find(item => 'focus' in item);
+    return client ? client.focus() : clients.openWindow('./');
+  }));
+});
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;

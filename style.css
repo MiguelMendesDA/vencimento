@@ -227,6 +227,8 @@ a { color: var(--accent); }
 .finance-day-detail span { min-width: 0; overflow-wrap: anywhere; }
 .finance-day-detail small { display: block; color: var(--muted); }
 .finance-day-detail strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.finance-day-detail-end { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.finance-day-detail-action { min-width: 38px; min-height: 38px; padding: 6px; border: 0; border-radius: 10px; background: var(--soft); cursor: pointer; }
 .finance-day-detail.is-direct-debit { margin-inline: -6px; padding-inline: 6px; border-radius: 8px; background: color-mix(in srgb, #ff9f0a 16%, var(--card)); box-shadow: inset 3px 0 #ff9f0a; }
 .finance-cycle { border-top: 3px solid var(--accent); }
 .expense-history { width: 100%; font-variant-numeric: tabular-nums; }

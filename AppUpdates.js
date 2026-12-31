@@ -3,6 +3,7 @@ if ('serviceWorker' in navigator) {
   const serviceWorker = navigator.serviceWorker;
   let hadController = Boolean(serviceWorker.controller);
   let updateAvailable = false;
+  let systemNotificationShown = false;
   let lastCheck = 0;
   let checking = false;
   const banner = document.createElement('aside');
@@ -11,12 +12,33 @@ if ('serviceWorker' in navigator) {
   banner.setAttribute('aria-label', 'Atualização da app');
   banner.innerHTML = '<div role="status"><strong>Há uma atualização disponível</strong><p>Podes continuar a usar a app. Guarda as alterações e atualiza quando quiseres.</p></div><div class="app-update-actions"><button type="button" class="primary" data-update>Atualizar agora</button><button type="button" data-later>Mais tarde</button></div>';
   document.querySelector('#main').before(banner);
+  const notifySystem = async () => {
+    if (systemNotificationShown || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const registration = await serviceWorker.ready;
+      await registration.showNotification('Atualização disponível', {
+        body: 'Abre a app para atualizar o Vencimento.',
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        tag: 'vencimento-update'
+      });
+      systemNotificationShown = true;
+    } catch { /* O aviso dentro da app continua disponível. */ }
+  };
   const showUpdate = () => {
     updateAvailable = true;
     banner.hidden = false;
+    void notifySystem();
   };
   banner.querySelector('[data-later]').onclick = () => { banner.hidden = true; };
-  banner.querySelector('[data-update]').onclick = () => { window.location.reload(); };
+  banner.querySelector('[data-update]').onclick = async () => {
+    banner.querySelector('[data-update]').disabled = true;
+    try {
+      const registration = await serviceWorker.ready;
+      registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
+    } catch { /* O reload abaixo continua a ser suficiente. */ }
+    window.location.reload();
+  };
   // skipWaiting/clients.claim activate the new worker, but do not replace
   // JavaScript already running in an open page.
   serviceWorker.addEventListener('controllerchange', () => {
