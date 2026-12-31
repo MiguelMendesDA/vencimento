@@ -46,6 +46,10 @@ if ('serviceWorker' in navigator) {
     hadController = true;
   });
   serviceWorker.ready.then(registration => {
+    // `ready` can resolve after the first activation, before the page receives
+    // a controller. Treat an already active registration as the current app so
+    // later activations are always recognised as updates.
+    hadController = Boolean(serviceWorker.controller || registration.active);
     const watch = worker => {
       if (!worker) return;
       const isUpdate = hadController;
@@ -55,21 +59,26 @@ if ('serviceWorker' in navigator) {
       worker.addEventListener('statechange', onState);
       onState();
     };
-    watch(registration.installing);
     registration.addEventListener('updatefound', () => watch(registration.installing));
+    const inspect = () => {
+      if (registration.waiting && hadController) showUpdate();
+      if (registration.installing && hadController) watch(registration.installing);
+    };
     const check = async () => {
       if (document.visibilityState !== 'visible') return;
       if (updateAvailable) banner.hidden = false;
       if (!navigator.onLine || checking || Date.now() - lastCheck < 60000) return;
       checking = true;
       lastCheck = Date.now();
-      try { await registration.update(); } catch { /* Retry when back online. */ }
+      try { await registration.update(); inspect(); } catch { /* Retry when back online. */ }
       finally { checking = false; }
     };
     document.addEventListener('visibilitychange', check);
     window.addEventListener('online', check);
     window.addEventListener('pageshow', check);
-    setInterval(check, 5 * 60 * 1000);
+    window.addEventListener('focus', check);
+    setInterval(check, 60 * 1000);
+    inspect();
     check();
   }).catch(() => {});
 }
